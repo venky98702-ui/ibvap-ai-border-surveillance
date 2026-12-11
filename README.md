@@ -7,8 +7,9 @@
 
 ## Intelligent Border Video Analytics Platform
 
-> **Transforming existing CCTV infrastructure into an intelligent, AI-assisted border surveillance and threat intelligence platform.**
+https://ibvap-ai-border-surveillance.vercel.app
 
+> **Transforming existing CCTV infrastructure into an intelligent, AI-assisted border surveillance and threat intelligence platform.**
 [![AI Surveillance](https://img.shields.io/badge/AI-Video%20Analytics-blue)](#)
 [![Computer Vision](https://img.shields.io/badge/Computer%20Vision-YOLO-green)](#)
 [![Status](https://img.shields.io/badge/Status-Prototype-orange)](#)
