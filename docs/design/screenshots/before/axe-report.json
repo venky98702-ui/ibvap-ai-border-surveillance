@@ -1,0 +1,234 @@
+{
+ "login": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 1,
+    "sample": [
+     ".btn-primary :: Element has insufficient color contrast of 3.2 (foreground color: #ffffff, background color: #4c8dff, font siz"
+    ]
+   }
+  ],
+  "smallTargets": [
+   "Forgot password?",
+   "Create account"
+  ],
+  "smallCount": 2
+ },
+ "command": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 23,
+    "sample": [
+     ".h-14.gap-2\\.5.px-4 > .min-w-0 > .leading-tight.text-\\[11px\\].text-slate-500 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si",
+     "div:nth-child(1) > .mb-1\\.5.font-medium.px-2\\.5 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si"
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 3,
+    "sample": [
+     ".border-red-400\\/70 :: Text inside the element is not included in the accessible name",
+     "li:nth-child(2) > .mt-3.gap-2.items-center > .border-slate-700.bg-white\\/\\[0\\.03\\].hover\\:border-slate-500 :: Text inside the element is not included in the accessible name"
+    ]
+   }
+  ],
+  "smallTargets": [
+   "Open CAM-01 full view"
+  ],
+  "smallCount": 1,
+  "overflow1440": false,
+  "overflow390": true
+ },
+ "surveillance": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 7,
+    "sample": [
+     ".gap-2\\.5.h-14.border-b > .min-w-0 > .leading-tight.text-slate-500.text-\\[11px\\] :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si",
+     "div:nth-child(1) > .mb-1\\.5.font-medium.px-2\\.5 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si"
+    ]
+   }
+  ],
+  "smallTargets": [
+   "Open CAM-01 full view",
+   "Open CAM-02 full view",
+   "Open CAM-03 full view",
+   "Open CAM-04 full view",
+   "Open CAM-05 full view",
+   "Open CAM-06 full view"
+  ],
+  "smallCount": 6,
+  "overflow1440": true,
+  "overflow390": true
+ },
+ "threat-intelligence": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 7,
+    "sample": [
+     ".gap-2\\.5.h-14.border-b > .min-w-0 > .leading-tight.text-\\[11px\\].text-slate-500 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si",
+     "div:nth-child(1) > .mb-1\\.5.text-\\[11px\\].font-medium :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si"
+    ]
+   }
+  ],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1440": false,
+  "overflow390": false
+ },
+ "incidents": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 17,
+    "sample": [
+     ".gap-2\\.5.h-14.px-4 > .min-w-0 > .leading-tight.text-\\[11px\\].text-slate-500 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si",
+     "div:nth-child(1) > .mb-1\\.5.text-\\[11px\\].font-medium :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si"
+    ]
+   }
+  ],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1440": false,
+  "overflow390": false
+ },
+ "evidence": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 7,
+    "sample": [
+     ".gap-2\\.5.h-14.px-4 > .min-w-0 > .leading-tight.text-\\[11px\\].text-slate-500 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si",
+     "div:nth-child(1) > .mb-1\\.5.font-medium.text-\\[11px\\] :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si"
+    ]
+   }
+  ],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1440": false,
+  "overflow390": false
+ },
+ "cameras": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 18,
+    "sample": [
+     ".gap-2\\.5.h-14.px-4 > .min-w-0 > .leading-tight.text-\\[11px\\].text-slate-500 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si",
+     "div:nth-child(1) > .mb-1\\.5.text-\\[11px\\].font-medium :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si"
+    ]
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "n": 1,
+    "sample": [
+     ".md\\:block :: Element should have focusable content"
+    ]
+   }
+  ],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1440": false,
+  "overflow390": false
+ },
+ "analytics": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 12,
+    "sample": [
+     ".gap-2\\.5.h-14.px-4 > .min-w-0 > .text-\\[11px\\].leading-tight.text-slate-500 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si",
+     "div:nth-child(1) > .mb-1\\.5.font-medium.text-\\[11px\\] :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si"
+    ]
+   }
+  ],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1440": false,
+  "overflow390": false
+ },
+ "zones": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 7,
+    "sample": [
+     ".gap-2\\.5.h-14.px-4 > .min-w-0 > .leading-tight.text-\\[11px\\].text-slate-500 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si",
+     "div:nth-child(1) > .mb-1\\.5.font-medium.text-\\[11px\\] :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si"
+    ]
+   }
+  ],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1440": false,
+  "overflow390": false
+ },
+ "map": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 7,
+    "sample": [
+     ".gap-2\\.5.h-14.px-4 > .min-w-0 > .leading-tight.text-slate-500.text-\\[11px\\] :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si",
+     "div:nth-child(1) > .mb-1\\.5.font-medium.px-2\\.5 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si"
+    ]
+   }
+  ],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1440": false,
+  "overflow390": false
+ },
+ "health": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 7,
+    "sample": [
+     ".gap-2\\.5.h-14.border-b > .min-w-0 > .leading-tight.text-\\[11px\\].text-slate-500 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si",
+     "div:nth-child(1) > .mb-1\\.5.font-medium.text-\\[11px\\] :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si"
+    ]
+   }
+  ],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1440": false,
+  "overflow390": false
+ },
+ "settings": {
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 7,
+    "sample": [
+     ".gap-2\\.5.h-14.px-4 > .min-w-0 > .leading-tight.text-\\[11px\\].text-slate-500 :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si",
+     "div:nth-child(1) > .mb-1\\.5.font-medium.text-\\[11px\\] :: Element has insufficient color contrast of 4.47 (foreground color: #737b8c, background color: #0e1016, font si"
+    ]
+   }
+  ],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1440": false,
+  "overflow390": false
+ },
+ "errors1440": [],
+ "errors390": []
+}

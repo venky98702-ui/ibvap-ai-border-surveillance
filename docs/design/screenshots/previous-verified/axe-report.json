@@ -1,0 +1,127 @@
+{
+ "login": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0
+ },
+ "command": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1920": false,
+  "overflow1440": false,
+  "overflow1024": false,
+  "overflow390": false
+ },
+ "surveillance": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1920": false,
+  "overflow1440": false,
+  "overflow1024": false,
+  "overflow390": false
+ },
+ "threat-intelligence": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1920": false,
+  "overflow1440": false,
+  "overflow1024": false,
+  "overflow390": false
+ },
+ "incidents": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1920": false,
+  "overflow1440": false,
+  "overflow1024": false,
+  "overflow390": false
+ },
+ "evidence": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1920": false,
+  "overflow1440": false,
+  "overflow1024": false,
+  "overflow390": false
+ },
+ "cameras": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1920": false,
+  "overflow1440": false,
+  "overflow1024": false,
+  "overflow390": false
+ },
+ "analytics": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1920": false,
+  "overflow1440": false,
+  "overflow1024": false,
+  "overflow390": false
+ },
+ "zones": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1920": false,
+  "overflow1440": false,
+  "overflow1024": false,
+  "overflow390": false
+ },
+ "map": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1920": false,
+  "overflow1440": false,
+  "overflow1024": false,
+  "overflow390": false
+ },
+ "health": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1920": false,
+  "overflow1440": false,
+  "overflow1024": false,
+  "overflow390": false
+ },
+ "settings": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0,
+  "overflow1920": false,
+  "overflow1440": false,
+  "overflow1024": false,
+  "overflow390": false
+ },
+ "state-incident-sheet": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0
+ },
+ "state-evidence-sheet": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0
+ },
+ "state-shortcuts": {
+  "violations": [],
+  "smallTargets": [],
+  "smallCount": 0
+ },
+ "kbd-nav1920": "/incidents",
+ "errors1920": [],
+ "errors1440": [],
+ "errors1024": [],
+ "kbd-nav390": "/incidents",
+ "errors390": []
+}

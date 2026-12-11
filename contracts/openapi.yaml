@@ -1,0 +1,4649 @@
+# IBVAP API contract. Implemented by services/ibvap/api. Validated by contracts/tests and services/tests.
+openapi: 3.1.0
+info:
+  title: IBVAP Operator and Edge API
+  version: 1.1.0
+  summary: Contract for the IBVAP cloud API (implemented in services/ibvap/api, Phase 5B-5G).
+  description: "Single API in front of PostgreSQL (ADR 0003).\n\n* **Operators** authenticate with Keycloak and send `Authorization: Bearer <JWT>`.\n\
+    \  The API verifies the token against Keycloak's JWKS, then resolves the user's\n  roles and permissions **from the database** (`ibvap.resolve_login`).\
+    \ A role or\n  permission claimed by a client is never trusted (ADR 0004).\n* **Edge nodes** authenticate with mutual TLS. The client-certificate\
+    \ SHA-256\n  fingerprint must match an `edge_nodes.cert_fingerprint` row that is not REVOKED.\n  An edge node may only submit data for cameras\
+    \ assigned to it.\n* Every operation lists the permission it needs in `x-permission`. The test\n  suite checks these codes against `ibvap.permissions`.\n\
+    * Writes accept `Idempotency-Key`. Updates to versioned records require\n  `If-Match: \"<version>\"` and fail with 412 on a stale version.\n\
+    * Errors use RFC 9457 problem details. Database error codes map as listed in\n  `contracts/README.md`.\n* No endpoint returns, accepts or\
+    \ stores facial images, biometric templates or\n  identities (ADR 0007).\n"
+  license:
+    name: Proprietary — internal contract
+servers:
+- url: https://ibvap-api.example.invalid
+  description: Placeholder. The deployment provides the real host (government cloud or on-premises).
+security:
+- keycloak: []
+tags:
+- name: me
+- name: cameras
+- name: zones
+- name: tracks
+- name: alerts
+- name: incidents
+- name: evidence
+- name: analytics
+- name: system
+- name: audit
+- name: admin
+- name: events
+- name: edge
+- name: ops
+paths:
+  /v1/me:
+    get:
+      tags:
+      - me
+      operationId: getMe
+      summary: The signed-in operator, with roles and permissions resolved server-side
+      x-permission: authenticated
+      responses:
+        '200':
+          description: Current operator
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/cameras:
+    get:
+      tags:
+      - cameras
+      operationId: listCameras
+      summary: Cameras the operator's sites contain, with current health
+      x-permission: cameras.read
+      parameters:
+      - $ref: '#/components/parameters/SiteFilter'
+      - name: mode
+        in: query
+        schema:
+          $ref: '#/components/schemas/CameraMode'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of cameras
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      tags:
+      - cameras
+      operationId: createCamera
+      summary: Register a camera. Stream credentials are configured on the edge node, never here.
+      x-permission: cameras.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CameraCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Camera'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/cameras/{cameraId}:
+    parameters:
+    - $ref: '#/components/parameters/CameraId'
+    get:
+      tags:
+      - cameras
+      operationId: getCamera
+      x-permission: cameras.read
+      responses:
+        '200':
+          description: Camera
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Camera'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      tags:
+      - cameras
+      operationId: updateCamera
+      x-permission: cameras.write
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CameraUpdate'
+      responses:
+        '200':
+          description: Updated
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Camera'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/cameras/{cameraId}/health:
+    get:
+      tags:
+      - cameras
+      operationId: listCameraHealth
+      summary: Health history (status transitions and probes)
+      x-permission: cameras.read
+      parameters:
+      - $ref: '#/components/parameters/CameraId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of health events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraHealthPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/cameras/{cameraId}/stream-session:
+    post:
+      tags:
+      - cameras
+      operationId: createStreamSession
+      summary: Short-lived playback URL (WebRTC WHEP or HLS). Every session is audited (video.view).
+      description: DEMO cameras return their demo media path with `mode = DEMO`; it is never labelled live.
+      x-permission: video.view
+      parameters:
+      - $ref: '#/components/parameters/CameraId'
+      responses:
+        '201':
+          description: Playback session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Camera is offline or has no stream
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/cameras/{cameraId}/zones:
+    parameters:
+    - $ref: '#/components/parameters/CameraId'
+    get:
+      tags:
+      - zones
+      operationId: listZones
+      x-permission: zones.read
+      parameters:
+      - name: active
+        in: query
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: Zones on the camera
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Zone'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      tags:
+      - zones
+      operationId: createZone
+      summary: Create a zone. Pushed to the edge node through /v1/edge/config.
+      x-permission: zones.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZoneCreate'
+      responses:
+        '201':
+          description: Created (version 1)
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zone'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/zones/{zoneId}:
+    parameters:
+    - $ref: '#/components/parameters/ZoneId'
+    get:
+      tags:
+      - zones
+      operationId: getZone
+      x-permission: zones.read
+      responses:
+        '200':
+          description: Zone
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zone'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      tags:
+      - zones
+      operationId: updateZone
+      summary: Edit or (de)activate a zone. Each change creates a new zone version. Zones are never deleted.
+      x-permission: zones.write
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZoneUpdate'
+      responses:
+        '200':
+          description: Updated
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zone'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/zones/{zoneId}/versions:
+    get:
+      tags:
+      - zones
+      operationId: listZoneVersions
+      x-permission: zones.read
+      parameters:
+      - $ref: '#/components/parameters/ZoneId'
+      responses:
+        '200':
+          description: Every version of the zone geometry and settings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ZoneVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/tracks:
+    get:
+      tags:
+      - tracks
+      operationId: listTracks
+      x-permission: tracks.read
+      parameters:
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/TrackStatus'
+      - name: cameraId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of tracks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/tracks/{trackId}/observations:
+    get:
+      tags:
+      - tracks
+      operationId: listTrackObservations
+      summary: Sampled positions of one track (bounding boxes, confidence, zone)
+      x-permission: tracks.read
+      parameters:
+      - name: trackId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: Observations, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrackObservation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/alerts:
+    get:
+      tags:
+      - alerts
+      operationId: listAlerts
+      x-permission: alerts.read
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertStatus'
+        style: form
+        explode: false
+      - name: severity
+        in: query
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/Severity'
+        style: form
+        explode: false
+      - name: cameraId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/SiteFilter'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of alerts, newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      tags:
+      - alerts
+      operationId: createManualAlert
+      summary: Raise a manual alert (source OPERATOR, rule MANUAL)
+      x-permission: alerts.create
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualAlertCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '200':
+          description: Idempotent replay of an earlier identical request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/alerts/{alertId}:
+    get:
+      tags:
+      - alerts
+      operationId: getAlert
+      x-permission: alerts.read
+      parameters:
+      - $ref: '#/components/parameters/AlertId'
+      responses:
+        '200':
+          description: Alert
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/alerts/{alertId}/acknowledge:
+    post:
+      tags:
+      - alerts
+      operationId: acknowledgeAlert
+      x-permission: alerts.ack
+      x-transition: ACTIVE -> ACKNOWLEDGED
+      parameters:
+      - $ref: '#/components/parameters/AlertId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/TransitionNote'
+      responses:
+        '200':
+          description: Updated alert
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/alerts/{alertId}/investigate:
+    post:
+      tags:
+      - alerts
+      operationId: investigateAlert
+      x-permission: alerts.investigate
+      x-transition: ACTIVE|ACKNOWLEDGED -> INVESTIGATING
+      parameters:
+      - $ref: '#/components/parameters/AlertId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/TransitionNote'
+      responses:
+        '200':
+          description: Updated alert
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/alerts/{alertId}/resolve:
+    post:
+      tags:
+      - alerts
+      operationId: resolveAlert
+      x-permission: alerts.resolve
+      x-transition: ACTIVE|ACKNOWLEDGED|INVESTIGATING -> RESOLVED
+      parameters:
+      - $ref: '#/components/parameters/AlertId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/TransitionNote'
+      responses:
+        '200':
+          description: Updated alert
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/alerts/{alertId}/reopen:
+    post:
+      tags:
+      - alerts
+      operationId: reopenAlert
+      x-permission: alerts.escalate
+      x-transition: RESOLVED -> ACTIVE
+      parameters:
+      - $ref: '#/components/parameters/AlertId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/TransitionNote'
+      responses:
+        '200':
+          description: Updated alert
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/alerts/{alertId}/escalate:
+    post:
+      tags:
+      - alerts
+      operationId: escalateAlert
+      summary: Raise severity and escalation level (recorded in history)
+      x-permission: alerts.escalate
+      parameters:
+      - $ref: '#/components/parameters/AlertId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - severity
+              properties:
+                severity:
+                  $ref: '#/components/schemas/Severity'
+                note:
+                  $ref: '#/components/schemas/Note'
+      responses:
+        '200':
+          description: Updated alert
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/alerts/{alertId}/history:
+    get:
+      tags:
+      - alerts
+      operationId: getAlertHistory
+      x-permission: alerts.read
+      parameters:
+      - $ref: '#/components/parameters/AlertId'
+      responses:
+        '200':
+          description: Status, severity and escalation changes, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlertHistoryEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/alerts/{alertId}/broadcasts:
+    parameters:
+    - $ref: '#/components/parameters/AlertId'
+    post:
+      tags:
+      - alerts
+      operationId: broadcastAlert
+      summary: Distribute an alert to operators and channels
+      description: '**Same contract as the existing frontend HTTP transport**
+
+        (`src/services/alertBroadcast.ts`). The `Idempotency-Key` must equal the alert id.
+
+        201 = accepted for delivery now; 409 with a receipt = already accepted under this key.
+
+        5xx / 429 / 408 are retried by the client with the same key; 4xx are not.
+
+        '
+      x-permission: alerts.broadcast
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BroadcastRequest'
+      responses:
+        '201':
+          description: Accepted; deliveries queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BroadcastReceipt'
+        '409':
+          description: Already accepted under this idempotency key (replay)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BroadcastReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      tags:
+      - alerts
+      operationId: listAlertDeliveries
+      summary: Delivery status per channel and recipient
+      x-permission: alerts.read
+      responses:
+        '200':
+          description: Deliveries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlertDelivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/incidents:
+    get:
+      tags:
+      - incidents
+      operationId: listIncidents
+      x-permission: incidents.read
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidentStatus'
+        style: form
+        explode: false
+      - name: riskLevel
+        in: query
+        schema:
+          $ref: '#/components/schemas/RiskLevel'
+      - $ref: '#/components/parameters/SiteFilter'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of incidents, newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      tags:
+      - incidents
+      operationId: createIncident
+      summary: Open an incident (always NEW; code assigned by the database)
+      x-permission: incidents.create
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentCreate'
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/incidents/{code}:
+    get:
+      tags:
+      - incidents
+      operationId: getIncident
+      x-permission: incidents.read
+      parameters:
+      - $ref: '#/components/parameters/IncidentCode'
+      responses:
+        '200':
+          description: Incident with linked alerts and evidence ids
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/incidents/{code}/transition:
+    post:
+      tags:
+      - incidents
+      operationId: transitionIncident
+      summary: Move an incident through its workflow
+      description: 'Allowed moves and the permission each needs come from `ibvap.incident_status_transitions`:
+
+        NEW→ACKNOWLEDGED, NEW/ACKNOWLEDGED→INVESTIGATING (`incidents.update`);
+
+        INVESTIGATING→RESOLVED, any open state→FALSE_POSITIVE, and reopening (`incidents.resolve`).
+
+        RESOLVED and FALSE_POSITIVE require a `resolution`.
+
+        '
+      x-permission: incidents.update
+      x-permission-note: RESOLVED, FALSE_POSITIVE and reopen require incidents.resolve (checked by the database).
+      parameters:
+      - $ref: '#/components/parameters/IncidentCode'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentTransition'
+      responses:
+        '200':
+          description: Updated
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/incidents/{code}/history:
+    get:
+      tags:
+      - incidents
+      operationId: getIncidentHistory
+      x-permission: incidents.read
+      parameters:
+      - $ref: '#/components/parameters/IncidentCode'
+      responses:
+        '200':
+          description: Status changes, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IncidentHistoryEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/incidents/{code}/alerts:
+    post:
+      tags:
+      - incidents
+      operationId: linkAlertToIncident
+      summary: Link an alert (same site; an alert belongs to at most one incident)
+      x-permission: incidents.create
+      parameters:
+      - $ref: '#/components/parameters/IncidentCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - alertId
+              properties:
+                alertId:
+                  type: string
+                  format: uuid
+      responses:
+        '204':
+          description: Linked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/incidents/{code}/notes:
+    parameters:
+    - $ref: '#/components/parameters/IncidentCode'
+    get:
+      tags:
+      - incidents
+      operationId: listIncidentNotes
+      x-permission: incidents.read
+      responses:
+        '200':
+          description: Notes, oldest first (append-only)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IncidentNote'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      tags:
+      - incidents
+      operationId: addIncidentNote
+      summary: Append a note. The author is the signed-in user; any author field sent is ignored.
+      x-permission: incidents.note
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - body
+              properties:
+                body:
+                  type: string
+                  minLength: 1
+                  maxLength: 10000
+      responses:
+        '201':
+          description: Appended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentNote'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/incidents/{code}/legal-holds:
+    post:
+      tags:
+      - incidents
+      operationId: placeIncidentLegalHold
+      summary: Place a legal hold on all evidence of the incident
+      x-permission: evidence.legal_hold
+      parameters:
+      - $ref: '#/components/parameters/IncidentCode'
+      requestBody:
+        $ref: '#/components/requestBodies/LegalHoldCreate'
+      responses:
+        '201':
+          description: Hold placed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalHold'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/evidence:
+    get:
+      tags:
+      - evidence
+      operationId: listEvidence
+      x-permission: evidence.read
+      parameters:
+      - name: incident
+        in: query
+        description: Incident code
+        schema:
+          $ref: '#/components/schemas/IncidentCodeString'
+      - $ref: '#/components/parameters/SiteFilter'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of evidence metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidencePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/evidence/{code}:
+    get:
+      tags:
+      - evidence
+      operationId: getEvidence
+      summary: Evidence metadata. Viewing is recorded as a custody event.
+      x-permission: evidence.read
+      parameters:
+      - $ref: '#/components/parameters/EvidenceCode'
+      responses:
+        '200':
+          description: Evidence
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/evidence/{code}/download-url:
+    post:
+      tags:
+      - evidence
+      operationId: createEvidenceDownloadUrl
+      summary: 60-second signed URL. Records DOWNLOAD_URL_ISSUED in the chain of custody.
+      x-permission: evidence.download
+      parameters:
+      - $ref: '#/components/parameters/EvidenceCode'
+      responses:
+        '201':
+          description: Signed URL
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - url
+                - expiresAt
+                - sha256
+                properties:
+                  url:
+                    type: string
+                    format: uri
+                  expiresAt:
+                    type: string
+                    format: date-time
+                  sha256:
+                    $ref: '#/components/schemas/Sha256'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          description: Media purged by retention (metadata and custody remain)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/evidence/{code}/review:
+    patch:
+      tags:
+      - evidence
+      operationId: reviewEvidence
+      x-permission: evidence.review
+      parameters:
+      - $ref: '#/components/parameters/EvidenceCode'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - reviewStatus
+              properties:
+                reviewStatus:
+                  $ref: '#/components/schemas/EvidenceReviewStatus'
+      responses:
+        '200':
+          description: Reviewed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/evidence/{code}/custody:
+    get:
+      tags:
+      - evidence
+      operationId: getEvidenceCustody
+      x-permission: evidence.read
+      parameters:
+      - $ref: '#/components/parameters/EvidenceCode'
+      responses:
+        '200':
+          description: Chain of custody, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustodyEvent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/evidence/{code}/legal-holds:
+    post:
+      tags:
+      - evidence
+      operationId: placeEvidenceLegalHold
+      x-permission: evidence.legal_hold
+      parameters:
+      - $ref: '#/components/parameters/EvidenceCode'
+      requestBody:
+        $ref: '#/components/requestBodies/LegalHoldCreate'
+      responses:
+        '201':
+          description: Hold placed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalHold'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/legal-holds/{holdId}/release:
+    post:
+      tags:
+      - evidence
+      operationId: releaseLegalHold
+      summary: Release a hold (final; a released hold cannot be changed)
+      x-permission: evidence.legal_hold
+      parameters:
+      - name: holdId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - releaseReason
+              properties:
+                releaseReason:
+                  type: string
+                  minLength: 3
+                  maxLength: 2000
+      responses:
+        '200':
+          description: Released
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalHold'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/analytics/summary:
+    get:
+      tags:
+      - analytics
+      operationId: getAnalyticsSummary
+      summary: Counts computed from stored events for the period (never static values)
+      x-permission: analytics.read
+      parameters:
+      - $ref: '#/components/parameters/FromRequired'
+      - $ref: '#/components/parameters/ToRequired'
+      - $ref: '#/components/parameters/SiteFilter'
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/analytics/timeseries:
+    get:
+      tags:
+      - analytics
+      operationId: getAnalyticsTimeseries
+      x-permission: analytics.read
+      parameters:
+      - $ref: '#/components/parameters/FromRequired'
+      - $ref: '#/components/parameters/ToRequired'
+      - name: bucket
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - hour
+          - day
+      - name: metric
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - alerts
+          - detections
+          - incidents
+          - zone_violations
+      - $ref: '#/components/parameters/SiteFilter'
+      responses:
+        '200':
+          description: Series
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timeseries'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/analytics/sectors:
+    get:
+      tags:
+      - analytics
+      operationId: getAnalyticsSectors
+      x-permission: analytics.read
+      parameters:
+      - $ref: '#/components/parameters/FromRequired'
+      - $ref: '#/components/parameters/ToRequired'
+      responses:
+        '200':
+          description: Per-site counts and highest open risk
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SectorSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/system/health:
+    get:
+      tags:
+      - system
+      operationId: getSystemHealth
+      summary: Real component health (edge nodes, cameras, database, storage, worker queue)
+      x-permission: system.read
+      responses:
+        '200':
+          description: Health
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemHealth'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/audit:
+    get:
+      tags:
+      - audit
+      operationId: listAuditEntries
+      x-permission: audit.read
+      parameters:
+      - name: entityType
+        in: query
+        schema:
+          type: string
+          maxLength: 60
+      - name: entityId
+        in: query
+        schema:
+          type: string
+          maxLength: 200
+      - name: actorId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of audit entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/audit/verify:
+    post:
+      tags:
+      - audit
+      operationId: verifyAuditChain
+      summary: Recompute the audit hash chain (ibvap.verify_audit_chain)
+      x-permission: audit.read
+      responses:
+        '200':
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - ok
+                - rowsChecked
+                properties:
+                  ok:
+                    type: boolean
+                  rowsChecked:
+                    type: integer
+                    minimum: 0
+                  firstBadSeq:
+                    type:
+                    - integer
+                    - 'null'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/users:
+    get:
+      tags:
+      - admin
+      operationId: listUsers
+      x-permission: users.manage
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Users with roles and site scopes
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserSummary'
+                  nextCursor:
+                    type:
+                    - string
+                    - 'null'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/users/{userId}/roles:
+    put:
+      tags:
+      - admin
+      operationId: setUserRoles
+      summary: Replace a user's roles. Nobody can change their own roles.
+      x-permission: users.manage
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - roles
+              properties:
+                roles:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    $ref: '#/components/schemas/RoleCode'
+                siteIds:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/retention-policies:
+    get:
+      tags:
+      - admin
+      operationId: listRetentionPolicies
+      summary: Retention configuration. Values are PROVISIONAL until approved by the operating authority.
+      x-permission: authenticated
+      responses:
+        '200':
+          description: Policies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RetentionPolicy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/retention-policies/{dataClass}:
+    patch:
+      tags:
+      - admin
+      operationId: updateRetentionPolicy
+      summary: Change or approve a policy. Changing an approved value returns it to PROVISIONAL.
+      x-permission: retention.manage
+      parameters:
+      - name: dataClass
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/RetentionDataClass'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetentionPolicyUpdate'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionPolicy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/events/stream:
+    get:
+      tags:
+      - events
+      operationId: streamEvents
+      summary: Server-Sent Events for live dashboard updates
+      description: '`text/event-stream`. Each event has `id:` (monotonic), `event:` (one of
+
+        `alert.created`, `alert.updated`, `incident.created`, `incident.updated`,
+
+        `track.updated`, `camera.health`, `system.fault`, `system.recovered`) and
+
+        `data:` holding the JSON of the matching schema in `components.schemas.SseEvent`.
+
+        Reconnect with `Last-Event-ID` to resume. Events are filtered by the
+
+        operator''s sites and permissions exactly like the REST endpoints.
+
+        '
+      x-permission: authenticated
+      parameters:
+      - name: Last-Event-ID
+        in: header
+        schema:
+          type: string
+          maxLength: 40
+      responses:
+        '200':
+          description: Event stream
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/SseEvent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/edge/config:
+    get:
+      tags:
+      - edge
+      operationId: getEdgeConfig
+      summary: Cameras, active zones and rule thresholds for this node
+      security:
+      - edgeMtls: []
+      x-permission: edge.node
+      parameters:
+      - name: If-None-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Configuration
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EdgeConfig'
+        '304':
+          description: Unchanged
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/edge/heartbeat:
+    post:
+      tags:
+      - edge
+      operationId: edgeHeartbeat
+      security:
+      - edgeMtls: []
+      x-permission: edge.node
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EdgeHeartbeat'
+      responses:
+        '204':
+          description: Recorded
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/edge/events:
+    post:
+      tags:
+      - edge
+      operationId: ingestEdgeEvents
+      summary: Batched events from the edge outbox (at-least-once; de-duplicated by event id)
+      description: 'Body is validated against `contracts/edge-events.schema.json`.
+
+        Each event is applied at most once (`ibvap.edge_event_receipts`). The response
+
+        lists every event id as `applied` or `duplicate`; rejected events carry a problem.
+
+        The edge deletes an event from its outbox only after it is acknowledged here.
+
+        '
+      security:
+      - edgeMtls: []
+      x-permission: edge.node
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EdgeEventBatch'
+      responses:
+        '200':
+          description: Per-event outcome
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EdgeEventBatchResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Batch too large (max 500 events / 1 MB)
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/edge/evidence:
+    post:
+      tags:
+      - edge
+      operationId: requestEvidenceUpload
+      summary: Register captured evidence and receive a presigned upload URL
+      security:
+      - edgeMtls: []
+      x-permission: edge.node
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EdgeEvidenceRequest'
+      responses:
+        '201':
+          description: Upload target
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - evidenceId
+                - code
+                - uploadUrl
+                - expiresAt
+                properties:
+                  evidenceId:
+                    type: string
+                    format: uuid
+                  code:
+                    $ref: '#/components/schemas/EvidenceCodeString'
+                  uploadUrl:
+                    type: string
+                    format: uri
+                  expiresAt:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/edge/evidence/{evidenceId}/finalize:
+    post:
+      tags:
+      - edge
+      operationId: finalizeEvidenceUpload
+      summary: Confirm upload. The server re-hashes the stored object and compares with the edge SHA-256.
+      security:
+      - edgeMtls: []
+      x-permission: edge.node
+      parameters:
+      - name: evidenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Verification outcome
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - verificationStatus
+                properties:
+                  verificationStatus:
+                    $ref: '#/components/schemas/VerificationStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Error'
+  /healthz:
+    get:
+      tags:
+      - ops
+      operationId: healthz
+      summary: Process is running
+      security: []
+      x-permission: public
+      responses:
+        '200':
+          description: OK
+        default:
+          $ref: '#/components/responses/Error'
+  /readyz:
+    get:
+      tags:
+      - ops
+      operationId: readyz
+      summary: Database and object storage reachable, migrations current
+      security: []
+      x-permission: public
+      responses:
+        '200':
+          description: Ready
+        '503':
+          description: Not ready
+        default:
+          $ref: '#/components/responses/Error'
+  /metrics:
+    get:
+      tags:
+      - ops
+      operationId: metrics
+      summary: Prometheus metrics (expose on the internal network only)
+      security: []
+      x-permission: internal-network
+      responses:
+        '200':
+          description: Metrics
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/me/settings:
+    get:
+      tags:
+      - me
+      summary: Console preferences of the signed-in operator
+      x-permission: authenticated
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsEnvelope'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      operationId: getMySettings
+    put:
+      tags:
+      - me
+      summary: Replace console preferences
+      x-permission: authenticated
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsEnvelope'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      operationId: putMySettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsoleSettings'
+  /v1/cameras/{cameraId}/reconnect:
+    post:
+      tags:
+      - cameras
+      summary: Ask the camera's edge node to reconnect the stream
+      x-permission: cameras.control
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - commandId
+                - status
+                - requestedAt
+                properties:
+                  commandId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                  requestedAt:
+                    type: string
+                    format: date-time
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      operationId: reconnectCamera
+      parameters:
+      - $ref: '#/components/parameters/CameraId'
+  /v1/evidence/{code}/export:
+    post:
+      tags:
+      - evidence
+      summary: 'Export package: metadata, chain of custody, hash, signed media URL (custody EXPORTED)'
+      x-permission: evidence.download
+      responses:
+        '201':
+          description: Export package
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceExport'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      operationId: exportEvidence
+      parameters:
+      - $ref: '#/components/parameters/EvidenceCode'
+  /v1/analytics/cameras:
+    get:
+      tags:
+      - analytics
+      summary: Camera uptime from the health-event timeline
+      x-permission: analytics.read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CameraUptime'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      operationId: getCameraUptime
+      parameters:
+      - $ref: '#/components/parameters/FromRequired'
+      - $ref: '#/components/parameters/ToRequired'
+  /v1/analytics/zones:
+    get:
+      tags:
+      - analytics
+      summary: Zone activity (entries, violations, loitering)
+      x-permission: analytics.read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ZoneActivity'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      operationId: getZoneActivity
+      parameters:
+      - $ref: '#/components/parameters/FromRequired'
+      - $ref: '#/components/parameters/ToRequired'
+  /v1/analytics/incidents:
+    get:
+      tags:
+      - analytics
+      summary: Incident resolution times
+      x-permission: analytics.read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentResolution'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      operationId: getIncidentResolution
+      parameters:
+      - $ref: '#/components/parameters/FromRequired'
+      - $ref: '#/components/parameters/ToRequired'
+  /v1/analytics/operators:
+    get:
+      tags:
+      - analytics
+      summary: Operator activity from the audit log
+      x-permission: audit.read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OperatorActivity'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      operationId: getOperatorActivity
+      parameters:
+      - $ref: '#/components/parameters/FromRequired'
+      - $ref: '#/components/parameters/ToRequired'
+  /storage/objects/{token}:
+    get:
+      tags:
+      - ops
+      summary: Download through a signed URL (filesystem storage backend)
+      x-permission: signed-url
+      responses:
+        '200':
+          description: Object bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getSignedObject
+      security: []
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 2000
+    put:
+      tags:
+      - ops
+      summary: Upload through a signed URL (filesystem storage backend; write-once)
+      x-permission: signed-url
+      responses:
+        '200':
+          description: Stored
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: putSignedObject
+      security: []
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 2000
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+components:
+  securitySchemes:
+    keycloak:
+      type: openIdConnect
+      description: 'Keycloak realm `ibvap`. Replace the host per deployment. The API accepts only
+
+        access tokens issued for its audience; roles are read from the database, not the token.
+
+        '
+      openIdConnectUrl: https://keycloak.example.invalid/realms/ibvap/.well-known/openid-configuration
+    edgeMtls:
+      type: mutualTLS
+      description: Edge node client certificate; SHA-256 fingerprint must match a non-revoked edge_nodes row.
+  headers:
+    ETag:
+      description: Quoted record version, e.g. "3". Send it back as If-Match.
+      schema:
+        type: string
+        pattern: ^"[0-9]+"$
+  parameters:
+    CameraId:
+      name: cameraId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ZoneId:
+      name: zoneId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AlertId:
+      name: alertId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IncidentCode:
+      name: code
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/IncidentCodeString'
+    EvidenceCode:
+      name: code
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/EvidenceCodeString'
+    SiteFilter:
+      name: siteId
+      in: query
+      description: Restrict to one site (still limited to the operator's sites)
+      schema:
+        type: string
+        format: uuid
+    From:
+      name: from
+      in: query
+      schema:
+        type: string
+        format: date-time
+    To:
+      name: to
+      in: query
+      schema:
+        type: string
+        format: date-time
+    FromRequired:
+      name: from
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date-time
+    ToRequired:
+      name: to
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date-time
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        maxLength: 200
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: Replays the stored response for 24 h. Reusing a key with a different request returns 422.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 200
+    IdempotencyKeyRequired:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 200
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The ETag (record version) the client last saw.
+      schema:
+        type: string
+        pattern: ^"[0-9]+"$
+  requestBodies:
+    TransitionNote:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              note:
+                $ref: '#/components/schemas/Note'
+    LegalHoldCreate:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - reason
+            - authorityRef
+            properties:
+              reason:
+                type: string
+                minLength: 3
+                maxLength: 2000
+              authorityRef:
+                type: string
+                minLength: 1
+                maxLength: 200
+                description: Case number or court order
+  responses:
+    BadRequest:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Authenticated but lacking the permission (IB403 / RLS)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Not found, or not visible to this operator (RLS never reveals existence)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Illegal transition (IB001), immutable field (IB002), legal hold (IB004) or duplicate (23505)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PreconditionFailed:
+      description: If-Match version is stale (IB409)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: Validation or business rule failed (IB422, 23514)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Rate limited; retry after the Retry-After header
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PreconditionRequired:
+      description: If-Match header missing
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error:
+      description: Problem details (RFC 9457) for any other error status
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required:
+      - type
+      - title
+      - status
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          description: IBVAP/SQLSTATE code, e.g. IB001
+          examples:
+          - IB001
+        requestId:
+          type: string
+    Note:
+      type: string
+      maxLength: 2000
+    Sha256:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+    IncidentCodeString:
+      type: string
+      pattern: ^INC-[0-9]{4}-[0-9]{4,6}$
+    EvidenceCodeString:
+      type: string
+      pattern: ^EVD-[0-9]{4}-[0-9]{4,6}$
+    RoleCode:
+      type: string
+      enum:
+      - ADMIN
+      - COMMANDER
+      - OPERATOR
+      - ANALYST
+    Severity:
+      type: string
+      enum:
+      - CRITICAL
+      - HIGH
+      - MEDIUM
+      - LOW
+      - INFO
+    RiskLevel:
+      type: string
+      enum:
+      - CRITICAL
+      - HIGH
+      - MEDIUM
+      - LOW
+    Source:
+      type: string
+      enum:
+      - EDGE
+      - OPERATOR
+      - SYSTEM
+      - DEMO
+      description: DEMO marks demonstration data. Clients must label it as such.
+    CameraMode:
+      type: string
+      enum:
+      - LIVE
+      - DEMO
+    CameraStatus:
+      type: string
+      enum:
+      - ONLINE
+      - DEGRADED
+      - OFFLINE
+      - UNKNOWN
+    CameraType:
+      type: string
+      enum:
+      - RGB
+      - THERMAL
+      - NIGHT_VISION
+      - PTZ
+      - VEHICLE
+    ObjectClass:
+      type: string
+      enum:
+      - person
+      - car
+      - motorcycle
+      - bus
+      - truck
+      - bicycle
+      - animal
+      - unknown
+    TrackStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - LOST
+      - CLOSED
+    ZoneType:
+      type: string
+      enum:
+      - SAFE
+      - WARNING
+      - RESTRICTED
+      - CRITICAL
+    AlertStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - ACKNOWLEDGED
+      - INVESTIGATING
+      - RESOLVED
+    AlertRule:
+      type: string
+      enum:
+      - ZONE_ENTRY
+      - RESTRICTED_ZONE
+      - LOITERING
+      - MULTI_TRACK
+      - CAMERA_FAULT
+      - MANUAL
+    IncidentStatus:
+      type: string
+      enum:
+      - NEW
+      - ACKNOWLEDGED
+      - INVESTIGATING
+      - RESOLVED
+      - FALSE_POSITIVE
+    EvidenceReviewStatus:
+      type: string
+      enum:
+      - PENDING
+      - VERIFIED
+      - FLAGGED
+    VerificationStatus:
+      type: string
+      enum:
+      - PENDING
+      - VERIFIED
+      - MISMATCH
+    ActorType:
+      type: string
+      enum:
+      - USER
+      - EDGE
+      - SYSTEM
+    Point:
+      type: object
+      additionalProperties: false
+      required:
+      - x
+      - y
+      properties:
+        x:
+          type: number
+          minimum: 0
+          maximum: 1
+        y:
+          type: number
+          minimum: 0
+          maximum: 1
+    Polygon:
+      type: array
+      minItems: 3
+      maxItems: 64
+      items:
+        $ref: '#/components/schemas/Point'
+    BBox:
+      type: object
+      additionalProperties: false
+      required:
+      - x
+      - y
+      - w
+      - h
+      description: Normalised 0..1 of the frame
+      properties:
+        x:
+          type: number
+          minimum: 0
+          maximum: 1
+        y:
+          type: number
+          minimum: 0
+          maximum: 1
+        w:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1
+        h:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1
+    PageMeta:
+      type: object
+      properties:
+        nextCursor:
+          type:
+          - string
+          - 'null'
+    Me:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - email
+      - fullName
+      - roles
+      - permissions
+      - siteIds
+      - allSites
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleCode'
+        permissions:
+          type: array
+          items:
+            type: string
+        siteIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        allSites:
+          type: boolean
+    UserSummary:
+      type: object
+      required:
+      - id
+      - email
+      - fullName
+      - active
+      - roles
+      - siteIds
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        active:
+          type: boolean
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleCode'
+        siteIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        lastLoginAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    Camera:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - code
+      - siteId
+      - name
+      - type
+      - mode
+      - streamKind
+      - status
+      - aiEnabled
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          pattern: ^CAM-[0-9]{2,4}$
+        siteId:
+          type: string
+          format: uuid
+        edgeNodeId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        name:
+          type: string
+        location:
+          type:
+          - string
+          - 'null'
+        type:
+          $ref: '#/components/schemas/CameraType'
+        mode:
+          $ref: '#/components/schemas/CameraMode'
+        streamKind:
+          type: string
+          enum:
+          - RTSP
+          - ONVIF
+          - HTTP
+          - FILE
+          - NONE
+        nominalFps:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 120
+        resolution:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{2,5}x[0-9]{2,5}$
+        status:
+          $ref: '#/components/schemas/CameraStatus'
+        statusChangedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        aiEnabled:
+          type: boolean
+        lat:
+          type:
+          - number
+          - 'null'
+        lng:
+          type:
+          - number
+          - 'null'
+        version:
+          type: integer
+          minimum: 1
+        siteCode:
+          type:
+          - string
+          - 'null'
+        sector:
+          type:
+          - string
+          - 'null'
+    CameraCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - siteId
+      - name
+      - type
+      - mode
+      - streamKind
+      properties:
+        code:
+          type: string
+          pattern: ^CAM-[0-9]{2,4}$
+        siteId:
+          type: string
+          format: uuid
+        edgeNodeId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        location:
+          type: string
+          maxLength: 200
+        type:
+          $ref: '#/components/schemas/CameraType'
+        mode:
+          $ref: '#/components/schemas/CameraMode'
+        streamKind:
+          type: string
+          enum:
+          - RTSP
+          - ONVIF
+          - HTTP
+          - NONE
+          description: FILE is only valid for DEMO cameras
+        streamSecretRef:
+          type: string
+          pattern: ^[A-Za-z0-9._/-]{1,200}$
+          description: Name of a credential stored on the edge node. Never a URL or password.
+        nominalFps:
+          type: integer
+          minimum: 1
+          maximum: 120
+        resolution:
+          type: string
+          pattern: ^[0-9]{2,5}x[0-9]{2,5}$
+        aiEnabled:
+          type: boolean
+          default: true
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+    CameraUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        location:
+          type: string
+          maxLength: 200
+        edgeNodeId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        streamSecretRef:
+          type:
+          - string
+          - 'null'
+          pattern: ^[A-Za-z0-9._/-]{1,200}$
+        aiEnabled:
+          type: boolean
+    CameraPage:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Camera'
+    CameraHealthEvent:
+      type: object
+      required:
+      - cameraId
+      - status
+      - occurredAt
+      properties:
+        cameraId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/CameraStatus'
+        reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        observedFps:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+        latencyMs:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        occurredAt:
+          type: string
+          format: date-time
+    CameraHealthPage:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/CameraHealthEvent'
+    StreamSession:
+      type: object
+      additionalProperties: false
+      required:
+      - protocol
+      - url
+      - expiresAt
+      - mode
+      properties:
+        protocol:
+          type: string
+          enum:
+          - WHEP
+          - HLS
+          - FILE
+        url:
+          type: string
+          description: WHEP/HLS URL, or the demo media path for DEMO cameras
+        expiresAt:
+          type: string
+          format: date-time
+        mode:
+          $ref: '#/components/schemas/CameraMode'
+    Zone:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - cameraId
+      - name
+      - type
+      - polygon
+      - riskWeight
+      - active
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        cameraId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/ZoneType'
+        polygon:
+          $ref: '#/components/schemas/Polygon'
+        riskWeight:
+          type: integer
+          minimum: 1
+          maximum: 10
+        loiterSeconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 5
+          maximum: 86400
+        active:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+    ZoneCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - type
+      - polygon
+      - riskWeight
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        type:
+          $ref: '#/components/schemas/ZoneType'
+        polygon:
+          $ref: '#/components/schemas/Polygon'
+        riskWeight:
+          type: integer
+          minimum: 1
+          maximum: 10
+        loiterSeconds:
+          type: integer
+          minimum: 5
+          maximum: 86400
+    ZoneUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        type:
+          $ref: '#/components/schemas/ZoneType'
+        polygon:
+          $ref: '#/components/schemas/Polygon'
+        riskWeight:
+          type: integer
+          minimum: 1
+          maximum: 10
+        loiterSeconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 5
+          maximum: 86400
+        active:
+          type: boolean
+    ZoneVersion:
+      type: object
+      required:
+      - zoneId
+      - version
+      - snapshot
+      - changedAt
+      properties:
+        zoneId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        snapshot:
+          $ref: '#/components/schemas/Zone'
+        changedBy:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        changedAt:
+          type: string
+          format: date-time
+    Track:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - cameraId
+      - edgeTrackId
+      - objectClass
+      - status
+      - maxConfidence
+      - riskLevel
+      - modelName
+      - modelVersion
+      - source
+      - firstSeenAt
+      - lastSeenAt
+      description: A tracked object. No face, biometric or identity attributes exist (ADR 0007).
+      properties:
+        id:
+          type: string
+          format: uuid
+        cameraId:
+          type: string
+          format: uuid
+        edgeTrackId:
+          type: string
+          pattern: ^[A-Z]{1,3}-[0-9]{1,6}$
+        objectClass:
+          $ref: '#/components/schemas/ObjectClass'
+        status:
+          $ref: '#/components/schemas/TrackStatus'
+        currentZoneId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        maxConfidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        riskLevel:
+          $ref: '#/components/schemas/RiskLevel'
+        threatScore:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100
+        modelName:
+          type: string
+        modelVersion:
+          type: string
+        source:
+          type: string
+          enum:
+          - EDGE
+          - DEMO
+        firstSeenAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        cameraCode:
+          type:
+          - string
+          - 'null'
+    TrackPage:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Track'
+    TrackObservation:
+      type: object
+      required:
+      - observedAt
+      - bbox
+      - confidence
+      properties:
+        observedAt:
+          type: string
+          format: date-time
+        bbox:
+          $ref: '#/components/schemas/BBox'
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        zoneId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    Alert:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - source
+      - siteId
+      - rule
+      - severity
+      - status
+      - escalationLevel
+      - title
+      - description
+      - occurredAt
+      - raisedAt
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/Source'
+        siteId:
+          type: string
+          format: uuid
+        cameraId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        trackId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        zoneId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        incidentCode:
+          oneOf:
+          - $ref: '#/components/schemas/IncidentCodeString'
+          - type: 'null'
+        rule:
+          $ref: '#/components/schemas/AlertRule'
+        severity:
+          $ref: '#/components/schemas/Severity'
+        status:
+          $ref: '#/components/schemas/AlertStatus'
+        escalationLevel:
+          type: integer
+          minimum: 0
+          maximum: 5
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 4000
+        confidence:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+        occurredAt:
+          type: string
+          format: date-time
+        raisedAt:
+          type: string
+          format: date-time
+        acknowledgedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        acknowledgedBy:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        resolvedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        resolvedBy:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        sector:
+          type:
+          - string
+          - 'null'
+        cameraCode:
+          type:
+          - string
+          - 'null'
+        trackEdgeId:
+          type:
+          - string
+          - 'null'
+    ManualAlertCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - siteId
+      - severity
+      - title
+      properties:
+        siteId:
+          type: string
+          format: uuid
+        cameraId:
+          type: string
+          format: uuid
+        severity:
+          $ref: '#/components/schemas/Severity'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 4000
+    AlertPage:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Alert'
+    AlertHistoryEntry:
+      type: object
+      required:
+      - toStatus
+      - toSeverity
+      - toEscalation
+      - actorType
+      - at
+      properties:
+        fromStatus:
+          oneOf:
+          - $ref: '#/components/schemas/AlertStatus'
+          - type: 'null'
+        toStatus:
+          $ref: '#/components/schemas/AlertStatus'
+        fromSeverity:
+          oneOf:
+          - $ref: '#/components/schemas/Severity'
+          - type: 'null'
+        toSeverity:
+          $ref: '#/components/schemas/Severity'
+        fromEscalation:
+          type:
+          - integer
+          - 'null'
+        toEscalation:
+          type: integer
+        actorType:
+          $ref: '#/components/schemas/ActorType'
+        actorId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        note:
+          type:
+          - string
+          - 'null'
+        at:
+          type: string
+          format: date-time
+    BroadcastRequest:
+      type: object
+      description: Mirrors `BroadcastRequest` in src/services/alertBroadcast.ts (checked by tests).
+      additionalProperties: false
+      required:
+      - alertId
+      - idempotencyKey
+      - severity
+      - title
+      - description
+      - cameraId
+      - occurredAt
+      properties:
+        alertId:
+          type: string
+          minLength: 1
+        idempotencyKey:
+          type: string
+          minLength: 1
+        severity:
+          $ref: '#/components/schemas/Severity'
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 4000
+        cameraId:
+          type: string
+        sector:
+          type: string
+        trackingId:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+    BroadcastReceipt:
+      type: object
+      description: Mirrors `BroadcastReceipt` in src/services/alertBroadcast.ts (checked by tests).
+      additionalProperties: false
+      required:
+      - deliveryId
+      - acceptedAt
+      properties:
+        deliveryId:
+          type: string
+        acceptedAt:
+          type: string
+          format: date-time
+        recipients:
+          type: integer
+          minimum: 0
+    AlertDelivery:
+      type: object
+      required:
+      - id
+      - channel
+      - recipient
+      - status
+      - attempts
+      properties:
+        id:
+          type: string
+          format: uuid
+        channel:
+          type: string
+          enum:
+          - CONSOLE
+          - SMS
+          - PAGER
+          - EMAIL
+          - WEBHOOK
+        recipient:
+          type: string
+        status:
+          type: string
+          enum:
+          - QUEUED
+          - SENDING
+          - DELIVERED
+          - FAILED
+          - CANCELLED
+        attempts:
+          type: integer
+          minimum: 0
+        lastError:
+          type:
+          - string
+          - 'null'
+        deliveredAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    Incident:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - code
+      - source
+      - siteId
+      - status
+      - riskLevel
+      - riskScore
+      - threatType
+      - aiReasons
+      - openedAt
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          $ref: '#/components/schemas/IncidentCodeString'
+        source:
+          $ref: '#/components/schemas/Source'
+        siteId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/IncidentStatus'
+        riskLevel:
+          $ref: '#/components/schemas/RiskLevel'
+        riskScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        threatType:
+          type: string
+        primaryCameraId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        primaryTrackId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        aiReasons:
+          type: array
+          description: Behaviour/zone/confidence explanations. Never identity claims.
+          items:
+            type: string
+        ownerId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        openedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        resolution:
+          type:
+          - string
+          - 'null'
+        alertIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        evidenceCodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceCodeString'
+        underLegalHold:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+        sector:
+          type:
+          - string
+          - 'null'
+        cameraCode:
+          type:
+          - string
+          - 'null'
+        trackEdgeId:
+          type:
+          - string
+          - 'null'
+    IncidentCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - siteId
+      - riskLevel
+      - riskScore
+      - threatType
+      properties:
+        siteId:
+          type: string
+          format: uuid
+        riskLevel:
+          $ref: '#/components/schemas/RiskLevel'
+        riskScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        threatType:
+          type: string
+          minLength: 1
+          maxLength: 120
+        primaryCameraId:
+          type: string
+          format: uuid
+        alertIds:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+    IncidentTransition:
+      type: object
+      additionalProperties: false
+      required:
+      - to
+      properties:
+        to:
+          $ref: '#/components/schemas/IncidentStatus'
+        note:
+          $ref: '#/components/schemas/Note'
+        resolution:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          description: Required for RESOLVED and FALSE_POSITIVE
+    IncidentPage:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Incident'
+    IncidentHistoryEntry:
+      type: object
+      required:
+      - toStatus
+      - actorType
+      - at
+      properties:
+        fromStatus:
+          oneOf:
+          - $ref: '#/components/schemas/IncidentStatus'
+          - type: 'null'
+        toStatus:
+          $ref: '#/components/schemas/IncidentStatus'
+        actorType:
+          $ref: '#/components/schemas/ActorType'
+        actorId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        note:
+          type:
+          - string
+          - 'null'
+        at:
+          type: string
+          format: date-time
+    IncidentNote:
+      type: object
+      required:
+      - id
+      - authorType
+      - body
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        authorType:
+          type: string
+          enum:
+          - USER
+          - SYSTEM
+        authorId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        authorName:
+          type:
+          - string
+          - 'null'
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    Evidence:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - code
+      - source
+      - siteId
+      - cameraId
+      - kind
+      - sha256
+      - bytes
+      - mimeType
+      - capturedAt
+      - verificationStatus
+      - reviewStatus
+      - underLegalHold
+      - purged
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          $ref: '#/components/schemas/EvidenceCodeString'
+        source:
+          $ref: '#/components/schemas/Source'
+        siteId:
+          type: string
+          format: uuid
+        incidentCode:
+          oneOf:
+          - $ref: '#/components/schemas/IncidentCodeString'
+          - type: 'null'
+        cameraId:
+          type: string
+          format: uuid
+        trackId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - SNAPSHOT
+          - CLIP
+        sha256:
+          $ref: '#/components/schemas/Sha256'
+        bytes:
+          type: integer
+          minimum: 1
+        mimeType:
+          type: string
+          enum:
+          - image/jpeg
+          - image/png
+          - video/mp4
+        capturedAt:
+          type: string
+          format: date-time
+        uploadedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        verificationStatus:
+          $ref: '#/components/schemas/VerificationStatus'
+        reviewStatus:
+          $ref: '#/components/schemas/EvidenceReviewStatus'
+        underLegalHold:
+          type: boolean
+        purged:
+          type: boolean
+          description: Media destroyed by retention; metadata and custody remain
+        version:
+          type: integer
+          minimum: 1
+        cameraCode:
+          type:
+          - string
+          - 'null'
+        trackEdgeId:
+          type:
+          - string
+          - 'null'
+    EvidencePage:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Evidence'
+    CustodyEvent:
+      type: object
+      required:
+      - action
+      - actorType
+      - at
+      properties:
+        action:
+          type: string
+          enum:
+          - CAPTURED
+          - UPLOADED
+          - VERIFIED
+          - VERIFICATION_FAILED
+          - VIEWED
+          - DOWNLOAD_URL_ISSUED
+          - EXPORTED
+          - LEGAL_HOLD_PLACED
+          - LEGAL_HOLD_RELEASED
+          - RETENTION_DELETED
+        actorType:
+          $ref: '#/components/schemas/ActorType'
+        actorId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        ip:
+          type:
+          - string
+          - 'null'
+        detail:
+          type: object
+        at:
+          type: string
+          format: date-time
+    LegalHold:
+      type: object
+      required:
+      - id
+      - reason
+      - authorityRef
+      - placedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        incidentCode:
+          oneOf:
+          - $ref: '#/components/schemas/IncidentCodeString'
+          - type: 'null'
+        evidenceCode:
+          oneOf:
+          - $ref: '#/components/schemas/EvidenceCodeString'
+          - type: 'null'
+        reason:
+          type: string
+        authorityRef:
+          type: string
+        placedBy:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        placedAt:
+          type: string
+          format: date-time
+        releasedBy:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        releasedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        releaseReason:
+          type:
+          - string
+          - 'null'
+        version:
+          type: integer
+          minimum: 1
+    RetentionDataClass:
+      type: string
+      enum:
+      - VIDEO_CLIP_UNLINKED
+      - EVIDENCE_SNAPSHOT_UNLINKED
+      - EVIDENCE_INCIDENT
+      - DETECTION_OBSERVATION
+      - DETECTION_EVENT
+      - CAMERA_HEALTH
+      - SYSTEM_EVENT
+      - ALERT
+      - INCIDENT
+      - AUDIT
+    RetentionPolicy:
+      type: object
+      required:
+      - dataClass
+      - description
+      - retainDays
+      - action
+      - approvalStatus
+      - version
+      properties:
+        dataClass:
+          $ref: '#/components/schemas/RetentionDataClass'
+        description:
+          type: string
+        retainDays:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          description: null = keep indefinitely
+        action:
+          type: string
+          enum:
+          - DELETE
+          - ARCHIVE
+        approvalStatus:
+          type: string
+          enum:
+          - PROVISIONAL
+          - APPROVED
+          description: PROVISIONAL = pending approval by the operating authority
+        approvedBy:
+          type:
+          - string
+          - 'null'
+        approvalReference:
+          type:
+          - string
+          - 'null'
+        approvedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+    RetentionPolicyUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        retainDays:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 36500
+        action:
+          type: string
+          enum:
+          - DELETE
+          - ARCHIVE
+        approvalStatus:
+          type: string
+          enum:
+          - PROVISIONAL
+          - APPROVED
+        approvedBy:
+          type: string
+          maxLength: 200
+        approvalReference:
+          type: string
+          maxLength: 200
+    AnalyticsSummary:
+      type: object
+      required:
+      - from
+      - to
+      - detections
+      - personDetections
+      - vehicleDetections
+      - alertsBySeverity
+      - zoneViolations
+      - incidentsOpened
+      - incidentsResolved
+      - includesDemoData
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        detections:
+          type: integer
+          minimum: 0
+        personDetections:
+          type: integer
+          minimum: 0
+        vehicleDetections:
+          type: integer
+          minimum: 0
+        alertsBySeverity:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+        zoneViolations:
+          type: integer
+          minimum: 0
+        incidentsOpened:
+          type: integer
+          minimum: 0
+        incidentsResolved:
+          type: integer
+          minimum: 0
+        includesDemoData:
+          type: boolean
+          description: True when any counted row has source DEMO
+    SectorSummary:
+      type: object
+      required:
+      - siteId
+      - siteCode
+      - cameras
+      - alerts
+      - incidents
+      properties:
+        siteId:
+          type: string
+          format: uuid
+        siteCode:
+          type: string
+        cameras:
+          type: integer
+          minimum: 0
+        alerts:
+          type: integer
+          minimum: 0
+        incidents:
+          type: integer
+          minimum: 0
+        highestOpenRisk:
+          oneOf:
+          - $ref: '#/components/schemas/RiskLevel'
+          - type: 'null'
+        sector:
+          type:
+          - string
+          - 'null'
+    SystemHealth:
+      type: object
+      required:
+      - api
+      - database
+      - objectStorage
+      - worker
+      - edgeNodes
+      - cameras
+      properties:
+        api:
+          $ref: '#/components/schemas/ComponentHealth'
+        database:
+          $ref: '#/components/schemas/ComponentHealth'
+        objectStorage:
+          $ref: '#/components/schemas/ComponentHealth'
+        worker:
+          allOf:
+          - $ref: '#/components/schemas/ComponentHealth'
+          - type: object
+            properties:
+              outboxDepth:
+                type: integer
+                minimum: 0
+        edgeNodes:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - status
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              status:
+                type: string
+                enum:
+                - PROVISIONED
+                - ONLINE
+                - DEGRADED
+                - OFFLINE
+                - REVOKED
+              lastHeartbeatAt:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              modelName:
+                type:
+                - string
+                - 'null'
+              modelVersion:
+                type:
+                - string
+                - 'null'
+        cameras:
+          type: object
+          required:
+          - online
+          - degraded
+          - offline
+          - unknown
+          properties:
+            online:
+              type: integer
+              minimum: 0
+            degraded:
+              type: integer
+              minimum: 0
+            offline:
+              type: integer
+              minimum: 0
+            unknown:
+              type: integer
+              minimum: 0
+    ComponentHealth:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - OK
+          - DEGRADED
+          - DOWN
+        detail:
+          type: string
+    AuditEntry:
+      type: object
+      required:
+      - chainSeq
+      - at
+      - actorType
+      - action
+      - entityType
+      properties:
+        chainSeq:
+          type: integer
+          minimum: 1
+        at:
+          type: string
+          format: date-time
+        actorType:
+          $ref: '#/components/schemas/ActorType'
+        actorId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type:
+          - string
+          - 'null'
+        before:
+          type:
+          - object
+          - 'null'
+        after:
+          type:
+          - object
+          - 'null'
+        requestId:
+          type:
+          - string
+          - 'null'
+        ip:
+          type:
+          - string
+          - 'null'
+        rowHash:
+          $ref: '#/components/schemas/Sha256'
+    AuditPage:
+      allOf:
+      - $ref: '#/components/schemas/PageMeta'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/AuditEntry'
+    SseEvent:
+      description: JSON carried in the `data:` field of each SSE message.
+      oneOf:
+      - type: object
+        required:
+        - event
+        - alert
+        properties:
+          event:
+            type: string
+            enum:
+            - alert.created
+            - alert.updated
+          alert:
+            $ref: '#/components/schemas/Alert'
+      - type: object
+        required:
+        - event
+        - incident
+        properties:
+          event:
+            type: string
+            enum:
+            - incident.created
+            - incident.updated
+          incident:
+            $ref: '#/components/schemas/Incident'
+      - type: object
+        required:
+        - event
+        - track
+        properties:
+          event:
+            const: track.updated
+          track:
+            $ref: '#/components/schemas/Track'
+          observation:
+            $ref: '#/components/schemas/TrackObservation'
+      - type: object
+        required:
+        - event
+        - health
+        properties:
+          event:
+            const: camera.health
+          health:
+            $ref: '#/components/schemas/CameraHealthEvent'
+      - type: object
+        required:
+        - event
+        - faultId
+        - label
+        properties:
+          event:
+            type: string
+            enum:
+            - system.fault
+            - system.recovered
+          faultId:
+            type: string
+          label:
+            type: string
+      - type: object
+        required:
+        - event
+        - trackId
+        - observation
+        properties:
+          event:
+            const: track.observation
+          trackId:
+            type: string
+            format: uuid
+          observation:
+            $ref: '#/components/schemas/TrackObservation'
+      - type: object
+        required:
+        - event
+        - alertId
+        - delivery
+        properties:
+          event:
+            const: alert.delivery
+          alertId:
+            type: string
+            format: uuid
+          delivery:
+            $ref: '#/components/schemas/AlertDelivery'
+      - type: object
+        required:
+        - event
+        - alert
+        - deliveryId
+        description: Console delivery of a broadcast. Writing this frame to the stream is what marks the delivery DELIVERED.
+        properties:
+          event:
+            const: alert.broadcast
+          alert:
+            $ref: '#/components/schemas/Alert'
+          deliveryId:
+            type: string
+            format: uuid
+      - type: object
+        required:
+        - event
+        - detail
+        properties:
+          event:
+            const: session.expired
+          detail:
+            type: string
+    EdgeConfig:
+      type: object
+      required:
+      - edgeNodeId
+      - configVersion
+      - cameras
+      - rules
+      properties:
+        edgeNodeId:
+          type: string
+          format: uuid
+        configVersion:
+          type: string
+        cameras:
+          type: array
+          items:
+            type: object
+            required:
+            - cameraId
+            - code
+            - streamKind
+            - aiEnabled
+            - zones
+            properties:
+              cameraId:
+                type: string
+                format: uuid
+              code:
+                type: string
+              streamKind:
+                type: string
+                enum:
+                - RTSP
+                - ONVIF
+                - HTTP
+                - NONE
+              streamSecretRef:
+                type:
+                - string
+                - 'null'
+              aiEnabled:
+                type: boolean
+              inferenceFps:
+                type: integer
+                minimum: 1
+                maximum: 30
+              zones:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - zoneId
+                  - version
+                  - type
+                  - polygon
+                  properties:
+                    zoneId:
+                      type: string
+                      format: uuid
+                    version:
+                      type: integer
+                      minimum: 1
+                    type:
+                      $ref: '#/components/schemas/ZoneType'
+                    polygon:
+                      $ref: '#/components/schemas/Polygon'
+                    loiterSeconds:
+                      type:
+                      - integer
+                      - 'null'
+        rules:
+          type: object
+          required:
+          - minConfidence
+          - alertCooldownSeconds
+          properties:
+            minConfidence:
+              type: number
+              minimum: 0
+              maximum: 1
+            alertCooldownSeconds:
+              type: integer
+              minimum: 0
+            classes:
+              type: array
+              items:
+                $ref: '#/components/schemas/ObjectClass'
+        commands:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - cameraId
+            - kind
+            properties:
+              id:
+                type: string
+                format: uuid
+              cameraId:
+                type: string
+                format: uuid
+              kind:
+                type: string
+                enum:
+                - RECONNECT
+    EdgeHeartbeat:
+      type: object
+      additionalProperties: false
+      required:
+      - sentAt
+      - softwareVersion
+      - outboxDepth
+      properties:
+        sentAt:
+          type: string
+          format: date-time
+        softwareVersion:
+          type: string
+          maxLength: 80
+        modelName:
+          type: string
+          maxLength: 80
+        modelVersion:
+          type: string
+          maxLength: 80
+        outboxDepth:
+          type: integer
+          minimum: 0
+        gpuUtilisation:
+          type: number
+          minimum: 0
+          maximum: 1
+        diskFreeBytes:
+          type: integer
+          minimum: 0
+        clockSkewMs:
+          type: integer
+        ackedCommands:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - status
+            properties:
+              id:
+                type: string
+                format: uuid
+              status:
+                type: string
+                enum:
+                - DONE
+                - FAILED
+              detail:
+                type: string
+                maxLength: 500
+    EdgeEventBatch:
+      type: object
+      description: Full schema in contracts/edge-events.schema.json
+      required:
+      - edgeNodeId
+      - events
+      properties:
+        edgeNodeId:
+          type: string
+          format: uuid
+        events:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+    EdgeEventBatchResult:
+      type: object
+      required:
+      - results
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required:
+            - eventId
+            - outcome
+            properties:
+              eventId:
+                type: string
+                format: uuid
+              outcome:
+                type: string
+                enum:
+                - applied
+                - duplicate
+                - rejected
+              problem:
+                $ref: '#/components/schemas/Problem'
+    EdgeEvidenceRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - eventId
+      - cameraId
+      - kind
+      - sha256
+      - bytes
+      - mimeType
+      - capturedAt
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        cameraId:
+          type: string
+          format: uuid
+        trackEdgeId:
+          type: string
+          pattern: ^[A-Z]{1,3}-[0-9]{1,6}$
+        alertEventId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - SNAPSHOT
+          - CLIP
+        sha256:
+          $ref: '#/components/schemas/Sha256'
+        bytes:
+          type: integer
+          minimum: 1
+          maximum: 524288000
+        mimeType:
+          type: string
+          enum:
+          - image/jpeg
+          - image/png
+          - video/mp4
+        capturedAt:
+          type: string
+          format: date-time
+    Timeseries:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+        - bucketStart
+        - value
+        properties:
+          bucketStart:
+            type: string
+            format: date-time
+          value:
+            type:
+            - integer
+            - 'null'
+            minimum: 0
+            description: null = no data recorded yet for this metric (unavailable, not zero)
+    ConsoleSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        alertSound:
+          type: boolean
+        simulatedMetrics:
+          type: boolean
+        autoAckLow:
+          type: boolean
+        aiOverlays:
+          type: boolean
+        zoneOverlays:
+          type: boolean
+    SettingsEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+      - settings
+      - version
+      properties:
+        settings:
+          $ref: '#/components/schemas/ConsoleSettings'
+        version:
+          type: integer
+          minimum: 0
+    CameraUptime:
+      type: object
+      additionalProperties: false
+      required:
+      - cameraId
+      - code
+      - mode
+      - uptime
+      - observedFraction
+      properties:
+        cameraId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        mode:
+          $ref: '#/components/schemas/CameraMode'
+        uptime:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+          description: null = no health data (unknown)
+        observedFraction:
+          type: number
+          minimum: 0
+          maximum: 1
+    ZoneActivity:
+      type: object
+      additionalProperties: false
+      required:
+      - zoneId
+      - name
+      - type
+      - cameraCode
+      - entries
+      - violations
+      - loitering
+      properties:
+        zoneId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/ZoneType'
+        cameraCode:
+          type: string
+        entries:
+          type: integer
+          minimum: 0
+        violations:
+          type: integer
+          minimum: 0
+        loitering:
+          type: integer
+          minimum: 0
+    IncidentResolution:
+      type: object
+      additionalProperties: false
+      required:
+      - resolved
+      - open
+      - medianResolutionMinutes
+      - p90ResolutionMinutes
+      properties:
+        resolved:
+          type: integer
+          minimum: 0
+        open:
+          type: integer
+          minimum: 0
+        medianResolutionMinutes:
+          type:
+          - number
+          - 'null'
+        p90ResolutionMinutes:
+          type:
+          - number
+          - 'null'
+    OperatorActivity:
+      type: object
+      additionalProperties: false
+      required:
+      - userId
+      - fullName
+      - actions
+      properties:
+        userId:
+          type: string
+          format: uuid
+        fullName:
+          type:
+          - string
+          - 'null'
+        actions:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+    EvidenceExport:
+      type: object
+      additionalProperties: false
+      required:
+      - format
+      - exportedAt
+      - exportedBy
+      - evidence
+      - custody
+      - media
+      properties:
+        format:
+          const: ibvap-export-v1
+        exportedAt:
+          type: string
+          format: date-time
+        exportedBy:
+          type: string
+          format: uuid
+        evidence:
+          $ref: '#/components/schemas/Evidence'
+        custody:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustodyEvent'
+        media:
+          type: object
+          required:
+          - url
+          - expiresAt
+          - sha256
+          properties:
+            url:
+              type: string
+            expiresAt:
+              type: string
+              format: date-time
+            sha256:
+              $ref: '#/components/schemas/Sha256'

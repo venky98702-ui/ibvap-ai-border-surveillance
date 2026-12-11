@@ -1,0 +1,135 @@
+{
+ "critical-pill-offpage": {
+  "pass": true,
+  "detail": "1 critical alert unacknowledged"
+ },
+ "nav-badge": {
+  "pass": true,
+  "detail": "3"
+ },
+ "demo-footage-not-live": {
+  "pass": true,
+  "detail": "tile Live badges 0, HUD LIVE 0"
+ },
+ "command-stat-strip-4": {
+  "pass": true,
+  "detail": "4 items"
+ },
+ "command-ack-styles": {
+  "pass": true,
+  "detail": "btn-critical,btn-secondary"
+ },
+ "command-ack-undo": {
+  "pass": true,
+  "detail": "open 3 -> 2 -> undo 3"
+ },
+ "ti-j-k": {
+  "pass": true,
+  "detail": "a1 -> a2 -> a1"
+ },
+ "ti-row-focus-visible": {
+  "pass": true
+ },
+ "ti-a-acknowledges": {
+  "pass": true,
+  "detail": "3 -> 2"
+ },
+ "ti-ack-undo": {
+  "pass": true
+ },
+ "ti-resolve-undo": {
+  "pass": true,
+  "detail": "closed 1 -> 2 -> undo"
+ },
+ "ti-critical-resolve-needs-note": {
+  "pass": true,
+  "detail": "empty disabled true, closed 1->2, note shown 1"
+ },
+ "g-a-navigates-not-acks": {
+  "pass": true,
+  "detail": "http://127.0.0.1:5199/analytics"
+ },
+ "g-a-no-side-effect": {
+  "pass": true
+ },
+ "no-shortcuts-while-typing": {
+  "pass": true,
+  "detail": "input=\"ja\""
+ },
+ "incidents-a-acknowledges": {
+  "pass": true,
+  "detail": "acknowledged rows 1"
+ },
+ "incidents-enter-opens-sheet": {
+  "pass": true
+ },
+ "incident-sheet-shows-source-alert-state": {
+  "pass": true,
+  "detail": "section 1, notice 1"
+ },
+ "escape-closes-sheet-focus-returns": {
+  "pass": true
+ },
+ "keyboard-focus-visible": {
+  "pass": true,
+  "detail": "322 tab stops checked; missing: none"
+ },
+ "time-format-24h-everywhere": {
+  "pass": true,
+  "detail": "no AM/PM times on 9 views"
+ },
+ "undo-key-u": {
+  "pass": true,
+  "detail": "needs-ack 3 after a+u"
+ },
+ "undo-toast-pauses-on-hover": {
+  "pass": true,
+  "detail": "toast present after 9.5 s hover: true"
+ },
+ "zone-pause-raises-fault-and-undoes": {
+  "pass": true,
+  "detail": "Degraded, 2 faults: CAM-06 offline · Detection paused: Restricted Zone Alpha. Open System Health -> Degraded, 1 fault: CAM-06 offline. Open System Health"
+ },
+ "new-critical-announced": {
+  "pass": true,
+  "detail": "New critical alert: Critical threat — person P-024 in restricted zone, CAM-01, sector A-04."
+ },
+ "map-cameras-in-own-sector": {
+  "pass": true,
+  "detail": "6 markers; misplaced: none"
+ },
+ "critical-tile-neutral-when-acknowledged": {
+  "pass": true,
+  "detail": "Critical threats 1 All acknowledged · rgb(18, 21, 28)"
+ },
+ "sidebar-collapsed-below-1280": {
+  "pass": true,
+  "detail": "64px"
+ },
+ "incidents-table-fits-1024": {
+  "pass": true,
+  "detail": "table scrolls: false"
+ },
+ "zoom-200-no-horizontal-scroll": {
+  "pass": true,
+  "detail": "all pages reflow"
+ },
+ "drawer-hidden-when-closed": {
+  "pass": true
+ },
+ "drawer-close-button-size": {
+  "pass": true,
+  "detail": "{\"x\":187,\"y\":9.5,\"width\":36,\"height\":36}"
+ },
+ "touch-targets-24px": {
+  "pass": true,
+  "detail": "126 targets; under 24px: 0 ; under 44px: 108"
+ },
+ "touch-tap-opens-incident": {
+  "pass": true
+ },
+ "header-no-overlap": {
+  "pass": true,
+  "detail": "640@2x, 390, 768, 1024 clear"
+ }
+}

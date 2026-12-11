@@ -1,0 +1,251 @@
+{
+ "critical-pill-offpage": {
+  "pass": true,
+  "detail": "1 critical alert unacknowledged"
+ },
+ "nav-badge": {
+  "pass": true,
+  "detail": "3"
+ },
+ "demo-footage-not-live": {
+  "pass": true,
+  "detail": "tile Live badges 0, HUD LIVE 0"
+ },
+ "command-stat-strip-4": {
+  "pass": true,
+  "detail": "4 items"
+ },
+ "command-ack-styles": {
+  "pass": true,
+  "detail": "btn-critical,btn-secondary"
+ },
+ "command-ack-undo": {
+  "pass": true,
+  "detail": "open 3 -> 2 -> undo 3"
+ },
+ "ti-j-k": {
+  "pass": true,
+  "detail": "a1 -> a2 -> a1"
+ },
+ "ti-row-focus-visible": {
+  "pass": true
+ },
+ "ti-a-acknowledges": {
+  "pass": true,
+  "detail": "3 -> 2"
+ },
+ "ti-ack-undo": {
+  "pass": true
+ },
+ "ti-critical-resolve-needs-note": {
+  "pass": true,
+  "detail": "empty disabled true, closed 2->3, note shown 1"
+ },
+ "ti-resolve-undo-restores": {
+  "pass": true,
+  "detail": "closed back to 2"
+ },
+ "g-a-navigates-not-acks": {
+  "pass": true,
+  "detail": "http://localhost:8443/analytics"
+ },
+ "g-a-no-side-effect": {
+  "pass": true
+ },
+ "no-shortcuts-while-typing": {
+  "pass": true,
+  "detail": "input=\"ja\""
+ },
+ "incidents-a-acknowledges": {
+  "pass": true,
+  "detail": "acknowledged rows 3"
+ },
+ "incidents-enter-opens-sheet": {
+  "pass": true
+ },
+ "incident-sheet-shows-source-alert-state": {
+  "pass": true,
+  "detail": "section 1, source alert acknowledged 1, stale warning 0"
+ },
+ "escape-closes-sheet-focus-returns": {
+  "pass": true
+ },
+ "keyboard-focus-visible": {
+  "pass": true,
+  "detail": "324 tab stops checked; missing: none"
+ },
+ "time-format-24h-everywhere": {
+  "pass": true,
+  "detail": "no AM/PM times on 9 views"
+ },
+ "undo-key-u": {
+  "pass": true,
+  "detail": "needs-ack 3 after a+u"
+ },
+ "undo-toast-pauses-on-hover": {
+  "pass": true,
+  "detail": "toast present after 9.5 s hover: true"
+ },
+ "zone-pause-raises-fault-and-undoes": {
+  "pass": true,
+  "detail": "Degraded · 2 faults CAM-06 offline +1 more. CAM-06 offline · Detection paused: Restricted Zone Alpha. Opens System Health -> Degraded · 1 fault CAM-06 offline. CAM-06 offline. Opens System Health"
+ },
+ "new-critical-announced": {
+  "pass": true,
+  "detail": "New critical alert: Critical threat — person P-024 in restricted zone, CAM-01, sector A-04."
+ },
+ "map-cameras-in-own-sector": {
+  "pass": true,
+  "detail": "6 markers; misplaced: none"
+ },
+ "critical-tile-neutral-when-acknowledged": {
+  "pass": true,
+  "detail": "CRITICAL THREATS 1 All acknowledged · data-alert=none"
+ },
+ "zone-pause-requires-confirmation": {
+  "pass": true,
+  "detail": "dialog true, cancel focused true, after cancel true, after confirm false, fault \"Degraded · 2 faults CAM-06 offline +1 more. CAM-06 offline ·\", after undo true"
+ },
+ "safe-zone-pause-no-dialog": {
+  "pass": true
+ },
+ "incident-combined-ack-and-undo": {
+  "pass": true,
+  "detail": "button true, critical pill after 0, incident acknowledged 2, pill after undo 1, restored NEW 1"
+ },
+ "distilled-sheet": {
+  "pass": true,
+  "detail": "one action row true, incident-only leaves alert open true, menu opens true, Esc closes menu not sheet true, focus returns true"
+ },
+ "incidents-list-alert-state": {
+  "pass": true,
+  "detail": "INC-0003 alerts '1 open' 1, INC-0001 alerts 'Acknowledged' 1"
+ },
+ "no-duplicate-critical-badge": {
+  "pass": true,
+  "detail": "feed-header duplicates: 0"
+ },
+ "alert-follows-resolved-incident": {
+  "pass": true,
+  "detail": "INC-2026-0001 alert: in progress 0, closed 1"
+ },
+ "resolving-incident-closes-its-alert": {
+  "pass": true,
+  "detail": "alert for INC-2026-0002 in Closed 1, note 1"
+ },
+ "help-lists-undo-u": {
+  "pass": true
+ },
+ "undo-reachable-over-sheet": {
+  "pass": true,
+  "detail": "topmost true, outside inert true, restored by click 1, by u 1"
+ },
+ "detection-plates-inside-stage": {
+  "pass": true,
+  "detail": "1440: 4 plates, clipped none · 1024: 3 plates, clipped none"
+ },
+ "demo-plates-say-simulated": {
+  "pass": true,
+  "detail": "plates: SIMULATED true, P-021 drawn true"
+ },
+ "permissions-incidents-only": {
+  "pass": true,
+  "detail": "incident btn true, combined false, alert btn false, reason shown 2, NEW after keyboard a: 0"
+ },
+ "permissions-alerts-only": {
+  "pass": true,
+  "detail": "incident btn false, combined false, alert btn true, reason shown 1, NEW after keyboard a: 1"
+ },
+ "sidebar-collapsed-below-1280": {
+  "pass": true,
+  "detail": "68px rail, labels hidden true"
+ },
+ "rail-badges-numeric": {
+  "pass": true,
+  "detail": "badges [3, 1], named links 2"
+ },
+ "incidents-table-fits-1024": {
+  "pass": true,
+  "detail": "table scrolls: false"
+ },
+ "zoom-200-no-horizontal-scroll": {
+  "pass": true,
+  "detail": "all pages reflow"
+ },
+ "phone-360-no-overflow": {
+  "pass": true,
+  "detail": "11 pages fit"
+ },
+ "phone-360-filters-not-clipped": {
+  "pass": true,
+  "detail": "all segments on-screen"
+ },
+ "phone-360-touch-44": {
+  "pass": true,
+  "detail": "141 controls; under 44px: 0 "
+ },
+ "phone-360-video-controls-44": {
+  "pass": true,
+  "detail": "8 overlay controls; under 44px: none"
+ },
+ "phone-360-sheet-touch-44": {
+  "pass": true,
+  "detail": "all sheet controls ≥44px"
+ },
+ "phone-360-dialogs-and-drawer": {
+  "pass": true,
+  "detail": "zone dialog {\"x\":16,\"w\":328}, sheet {\"x\":0,\"w\":360}, drawer 1"
+ },
+ "phone-375-no-overflow": {
+  "pass": true,
+  "detail": "11 pages fit"
+ },
+ "phone-375-filters-not-clipped": {
+  "pass": true,
+  "detail": "all segments on-screen"
+ },
+ "phone-375-touch-44": {
+  "pass": true,
+  "detail": "141 controls; under 44px: 0 "
+ },
+ "phone-375-video-controls-44": {
+  "pass": true,
+  "detail": "8 overlay controls; under 44px: none"
+ },
+ "phone-375-sheet-touch-44": {
+  "pass": true,
+  "detail": "all sheet controls ≥44px"
+ },
+ "phone-375-dialogs-and-drawer": {
+  "pass": true,
+  "detail": "zone dialog {\"x\":16,\"w\":343}, sheet {\"x\":0,\"w\":375}, drawer 1"
+ },
+ "phone-390-no-overflow": {
+  "pass": true,
+  "detail": "11 pages fit"
+ },
+ "phone-390-filters-not-clipped": {
+  "pass": true,
+  "detail": "all segments on-screen"
+ },
+ "phone-390-touch-44": {
+  "pass": true,
+  "detail": "141 controls; under 44px: 0 "
+ },
+ "phone-390-video-controls-44": {
+  "pass": true,
+  "detail": "8 overlay controls; under 44px: none"
+ },
+ "phone-390-sheet-touch-44": {
+  "pass": true,
+  "detail": "all sheet controls ≥44px"
+ },
+ "phone-390-dialogs-and-drawer": {
+  "pass": true,
+  "detail": "zone dialog {\"x\":16,\"w\":358}, sheet {\"x\":0,\"w\":390}, drawer 1"
+ },
+ "header-no-overlap": {
+  "pass": true,
+  "detail": "640@2x, 390, 768, 1024 clear"
+ }
+}

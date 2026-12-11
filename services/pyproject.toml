@@ -1,0 +1,43 @@
+[project]
+name = "ibvap-services"
+version = "0.5.0"
+description = "IBVAP operator API, worker and edge processor"
+requires-python = ">=3.12,<3.13"
+license = { text = "Proprietary" }
+dependencies = [
+  "pydantic>=2.9",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+api = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "sqlalchemy[asyncio]>=2.0.36",
+  "asyncpg>=0.30",
+  "pyjwt[crypto]>=2.9",
+  "boto3>=1.35",
+]
+edge = [
+  "numpy>=2.0",
+  "opencv-python-headless>=4.10",
+  "onnxruntime>=1.19",
+]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "openapi-core>=0.19",
+  "pgserver>=0.1.4",
+  "psutil>=6.0",
+  "pyyaml>=6.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = ["."]

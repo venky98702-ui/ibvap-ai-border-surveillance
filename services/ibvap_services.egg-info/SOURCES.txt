@@ -1,0 +1,6 @@
+pyproject.toml
+ibvap_services.egg-info/PKG-INFO
+ibvap_services.egg-info/SOURCES.txt
+ibvap_services.egg-info/dependency_links.txt
+ibvap_services.egg-info/requires.txt
+ibvap_services.egg-info/top_level.txt

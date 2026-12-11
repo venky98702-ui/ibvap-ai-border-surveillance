@@ -1,0 +1,82 @@
+{
+  "id": "ibvap",
+  "realm": "ibvap",
+  "displayName": "Intelligent Border Video Analytics Platform (IBVAP)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "roles": {
+    "realm": [
+      { "name": "ADMIN", "description": "System administrator" },
+      { "name": "COMMANDER", "description": "Incident commander" },
+      { "name": "OPERATOR", "description": "Surveillance operator" },
+      { "name": "ANALYST", "description": "Intelligence analyst" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ibvap-console",
+      "name": "IBVAP Operator Console",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "redirectUris": ["http://localhost:8443/*", "http://localhost:80/*", "http://localhost/*", "http://127.0.0.1:8443/*"],
+      "webOrigins": ["+"],
+      "baseUrl": "http://localhost:8443",
+      "protocol": "openid-connect"
+    },
+    {
+      "clientId": "ibvap-api",
+      "name": "IBVAP Backend API",
+      "enabled": true,
+      "bearerOnly": true,
+      "protocol": "openid-connect"
+    }
+  ],
+  "users": [
+    {
+      "username": "admin@ibvap.demo",
+      "email": "admin@ibvap.demo",
+      "firstName": "Demo",
+      "lastName": "Administrator",
+      "enabled": true,
+      "emailVerified": true,
+      "realmRoles": ["ADMIN"]
+    },
+    {
+      "username": "commander@ibvap.demo",
+      "email": "commander@ibvap.demo",
+      "firstName": "Demo",
+      "lastName": "Commander",
+      "enabled": true,
+      "emailVerified": true,
+      "realmRoles": ["COMMANDER"]
+    },
+    {
+      "username": "operator@ibvap.demo",
+      "email": "operator@ibvap.demo",
+      "firstName": "Demo",
+      "lastName": "Operator",
+      "enabled": true,
+      "emailVerified": true,
+      "realmRoles": ["OPERATOR"]
+    },
+    {
+      "username": "analyst@ibvap.demo",
+      "email": "analyst@ibvap.demo",
+      "firstName": "Demo",
+      "lastName": "Analyst",
+      "enabled": true,
+      "emailVerified": true,
+      "realmRoles": ["ANALYST"]
+    }
+  ]
+}

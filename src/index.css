@@ -1,0 +1,473 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import 'tailwindcss';
+
+/*
+ * IBVAP design tokens: "Daylight Intelligence". DESIGN.md (project root) documents every
+ * value here; keep the two in step.
+ *
+ * LIGHT MODE is the product requirement. Warm off-white ground, white panels, very light
+ * cool-grey secondary surfaces, a light neutral sidebar, dark navy / charcoal type, subtle
+ * grey lines and restrained natural shadows. One electric-blue accent for interaction and
+ * selection; a separate signal cyan for live and healthy state; colour otherwise only for
+ * meaning (red / orange / amber / green threat levels, violet equipment faults).
+ *
+ * Tailwind's slate scale is remapped as an ink scale: 50–500 are text (darkest first),
+ * 600 is decorative, 700–950 are lines and fills (lightest last). Existing utilities follow
+ * the theme. "cyan" is the electric-blue accent scale (historical name); "signal" is true cyan.
+ *
+ * .theme-dark restores the dark values for media islands only: live video and recorded
+ * footage are dark whatever the theme, so their overlays keep the dark scale.
+ */
+@theme {
+  /* Surfaces, ground first */
+  --color-navy-950: #f6f5f1; /* ground: warm off-white */
+  --color-navy-900: #ecebe6; /* sidebar: light neutral */
+  --color-navy-800: #ffffff; /* panel */
+  --color-navy-700: #f3f5f8; /* secondary: very light cool grey */
+  --color-navy-600: #e8effd; /* selected */
+
+  /* Ink and line scale. 500 is the floor for readable text (>=5:1 on white and on the ground). */
+  --color-slate-50: #0b1424;
+  --color-slate-100: #111b2e;
+  --color-slate-200: #1f2a3f;
+  --color-slate-300: #354157;
+  --color-slate-400: #4c586e;
+  --color-slate-500: #5b667c;
+  --color-slate-600: #8a93a4;
+  --color-slate-700: #cdd3dc;
+  --color-slate-800: #e2e6ec;
+  --color-slate-900: #eef1f5;
+  --color-slate-950: #f7f8fa;
+
+  /* Accent: electric blue. 300/400 are text on light; 600 is the fill; 700–900 tints. */
+  --color-cyan-300: #1d4ed8;
+  --color-cyan-400: #2563eb;
+  --color-cyan-500: #3b6fe6;
+  --color-cyan-600: #2563eb; /* primary fill: white text 5.2:1 */
+  --color-cyan-700: #94b3f4;
+  --color-cyan-800: #c4d5fa;
+  --color-cyan-900: #e6eefd;
+
+  /* Signal cyan: live and healthy state only. 300/400 are text (>=5:1), 500 dots and fills. */
+  --color-signal-300: #0a6577;
+  --color-signal-400: #0b7287;
+  --color-signal-500: #0ea5c4;
+  --color-signal-900: #e0f3f7;
+
+  /* Threat text on light surfaces (the fills below stay the product hues). */
+  --color-red-100: #7f1d1d;
+  --color-red-200: #991b1b;
+  --color-red-300: #b91c1c;
+  --color-orange-300: #a8360a;
+  --color-amber-300: #a15c07;
+  --color-amber-400: #a15c07;
+  --color-emerald-400: #047857;
+
+  /* Threat levels (fixed product semantics) */
+  --color-threat-critical: #ef4444;
+  --color-threat-high: #f97316;
+  --color-threat-medium: #f59e0b;
+  --color-threat-low: #22c55e;
+
+  /* Equipment / system fault: never a threat hue. Violet-600 for text contrast on white. */
+  --color-sys-fault: #7c3aed;
+
+  /* Type scale (DESIGN.md › Typography). Bracketed px sizes are not used outside the video HUD. */
+  --text-meta: 0.6875rem;   /* 11px: captions, chart keys, badge text */
+  --text-data: 0.78125rem;  /* 12.5px: monospace data (IDs, times, readings) */
+  --text-ui: 0.8125rem;     /* 13px: body, rows, descriptions */
+  --text-title: 0.9375rem;  /* 15px: panel titles, brand */
+  --text-figure-sm: 1.375rem; /* 22px: figures on phones */
+  --text-figure: 1.625rem;  /* 26px: posture word, stat figures */
+
+  /* Wall view (read at ~3 m): fluid sizes, roughly twice the desk scale. */
+  --text-wall-hero: clamp(3.5rem, 6.2vw, 7rem);
+  --text-wall-figure: clamp(2.5rem, 4vw, 4.5rem);
+  --text-wall-xl: clamp(1.75rem, 2.3vw, 2.5rem);
+  --text-wall-lg: clamp(1.25rem, 1.55vw, 1.75rem);
+  --text-wall-md: clamp(1rem, 1.1vw, 1.25rem);
+
+  --font-display: 'Inter Tight', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+:root {
+  --bg: #f6f5f1;
+  --rail: #ecebe6;
+  --surface: #ffffff;
+  --surface-top: #ffffff;
+  --surface-raised: #f3f5f8;
+  --surface-selected: #e8effd;
+  --surface-dark: #0c1220;
+  --field: #ffffff;
+  --thead: #f7f8fa;
+  --hover: rgba(17, 27, 46, 0.045);
+  --hover-strong: rgba(17, 27, 46, 0.08);
+  --scrim: rgba(17, 27, 46, 0.4);
+  --line: #e2e6ec;
+  --line-strong: #cdd3dc;
+  --line-hover: #a9b1be;
+  --critical-wash: #fef2f2;
+  /* Meaning tints: a wash and a border per meaning. Severity fills stay the product hues. */
+  --critical-tint: rgba(239, 68, 68, 0.08);
+  --critical-tint-strong: rgba(239, 68, 68, 0.14);
+  --critical-border: rgba(239, 68, 68, 0.5);
+  --fault-tint: rgba(124, 58, 237, 0.07);
+  --fault-border: rgba(124, 58, 237, 0.42);
+  --signal-tint: rgba(14, 165, 196, 0.08);
+  --signal-border: rgba(14, 165, 196, 0.4);
+  --accent-tint: rgba(37, 99, 235, 0.12);
+  --surface-tint: rgba(17, 27, 46, 0.02);
+  --scrim-sheet: rgba(17, 27, 46, 0.28);
+  --label-bg: rgba(255, 255, 255, 0.92);
+  /* Control fills */
+  --accent-fill: #2563eb;
+  --accent-fill-hover: #1d4ed8;
+  --accent-fill-active: #1e40af;
+  --accent-wash: #f2f6fe;
+  --accent-wash-strong: #e6eefd;
+  --critical-fill: #dc2626;
+  --critical-fill-hover: #b91c1c;
+  --critical-fill-line: #c81e1e;
+  --placeholder: #6b7488;
+  --row-hover: #f5f8fe;
+  --focus-halo: rgba(37, 99, 235, 0.18);
+  --scrollbar: #cdd3dc;
+  --scrollbar-hover: #a9b1be;
+  --critical-line: #f3a5a5;
+  --ink: #111b2e;
+  --accent: #2563eb;
+  --signal: #0b7287;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius: 14px;
+  /* Depth: restrained, natural. A hairline contact shadow plus a soft ambient one. */
+  --shadow-panel: 0 1px 2px rgba(16, 24, 40, 0.05), 0 4px 14px -8px rgba(16, 24, 40, 0.08);
+  --shadow-overlay: 0 24px 60px -16px rgba(16, 24, 40, 0.28), 0 4px 14px rgba(16, 24, 40, 0.08);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: light;
+}
+
+/* Media islands: video and footage stay dark, so their overlays use the dark scale. */
+.theme-dark {
+  --color-slate-50: #f4f7fc;
+  --color-slate-100: #e6ecf6;
+  --color-slate-200: #ccd5e4;
+  --color-slate-300: #aeb9cd;
+  --color-slate-400: #8d9ab1;
+  --color-slate-500: #7d8aa3;
+  --color-slate-600: #566079;
+  --color-slate-700: #2a3650;
+  --color-slate-800: #1b2538;
+  --color-slate-900: #111a2b;
+  --color-slate-950: #060a13;
+  --color-cyan-300: #a9cbff;
+  --color-cyan-400: #7cb2ff;
+  --color-cyan-500: #4f8fff;
+  --color-cyan-700: #1d4ed8;
+  --color-cyan-800: #1e3a7a;
+  --color-cyan-900: #14264d;
+  --color-signal-300: #8ae6f2;
+  --color-signal-400: #5fd4e6;
+  --color-red-100: #fee2e2;
+  --color-red-200: #fecaca;
+  --color-red-300: #fca5a5;
+  --color-orange-300: #fdba74;
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-emerald-400: #34d399;
+  --color-sys-fault: #c084fc;
+  --surface: #0c1220;
+  --surface-raised: #111a2b;
+  --rail: #080d18;
+  --line: #1b2538;
+  --hover: rgba(255, 255, 255, 0.05);
+  --hover-strong: rgba(255, 255, 255, 0.1);
+  --ink: #e6ecf6;
+  --accent: #7cb2ff;
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+html, body, #root {
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 100%;
+  line-height: 1.5;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Figures align in columns where they are compared: tables, stats, readings.
+ * Not on body text: Inter's tnum also widens hyphens and punctuation in prose.
+ */
+.num, .data-table td, .kv dd, time, .tabular { font-variant-numeric: tabular-nums; }
+
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+::selection { background: rgba(37, 99, 235, 0.18); color: var(--ink); }
+input, textarea { caret-color: var(--accent); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+a { text-underline-offset: 3px; }
+
+/*
+ * Reduced motion: drop movement and loops, keep state changes legible.
+ * Pings, sweeps and spinners stop; arrivals still change colour instantly.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .live-dot::before, .animate-radar, .animate-scan, .animate-pulse-cyan,
+  .animate-fade-in, .animate-slide-in, .animate-detect-escalate, .animate-sheet-in {
+    animation: none !important;
+  }
+  .animate-progress-spin { animation-duration: 3s !important; }
+  .animate-alert-arrive, .animate-kpi-escalate { animation-duration: 0.01ms !important; }
+}
+
+* { box-sizing: border-box; }
+
+/* Scrollbars themed from the palette (browser surfaces carry the design too). */
+* { scrollbar-color: var(--scrollbar) transparent; scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover); background-clip: padding-box; }
+
+.font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+
+/* ------------------------------------------------------------------ */
+/* Motion: state only                                                  */
+/* ------------------------------------------------------------------ */
+@keyframes pulse-cyan { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes scan-line { 0% { top: 0; } 100% { top: 100%; } }
+@keyframes radar-sweep { to { transform: rotate(360deg); } }
+@keyframes slide-in-right { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes sheet-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes live-ping { 0% { transform: scale(1); opacity: 0.6; } 80%, 100% { transform: scale(2.2); opacity: 0; } }
+
+/* Loading placeholders only. */
+.animate-pulse-cyan { animation: pulse-cyan 1.6s ease-in-out infinite; }
+.animate-scan { animation: scan-line 3s linear infinite; }
+.animate-radar { animation: radar-sweep 6s linear infinite; }
+.animate-slide-in { animation: slide-in-right 0.22s var(--ease-out); }
+.animate-fade-in { animation: fade-in 0.2s var(--ease-out); }
+.animate-sheet-in { animation: sheet-in 0.24s var(--ease-out); }
+
+/* One "live" dot per live surface: a soft ping says the feed is current. */
+.live-dot { position: relative; display: inline-flex; width: 8px; height: 8px; flex-shrink: 0; }
+.live-dot::before, .live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 9999px; background: currentColor; }
+.live-dot::before { animation: live-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+/* State-change motion: each plays once, only when something actually changed. */
+@keyframes alert-arrive {
+  0% { opacity: 0; transform: translateY(-6px); background-color: rgba(239, 68, 68, 0.18); }
+  40% { opacity: 1; transform: none; }
+  100% { background-color: rgba(239, 68, 68, 0.06); }
+}
+@keyframes kpi-escalate {
+  0% { background-color: rgba(239, 68, 68, 0.16); }
+  100% { background-color: rgba(239, 68, 68, 0); }
+}
+.animate-alert-arrive { animation: alert-arrive 1.2s var(--ease-out) both; }
+.animate-kpi-escalate { animation: kpi-escalate 1.4s var(--ease-out) both; }
+
+@keyframes detect-escalate {
+  0% { opacity: 0; filter: brightness(1.25); transform: translateY(-3px); }
+  35% { opacity: 1; transform: none; }
+  100% { filter: brightness(1); }
+}
+.animate-detect-escalate { animation: detect-escalate 0.9s var(--ease-out) both; }
+
+@keyframes spin-once-per-second { to { transform: rotate(360deg); } }
+.animate-progress-spin { animation: spin-once-per-second 1s linear infinite; }
+
+/* "No signal" surface: hatched graphite, distinct from any threat tint. */
+.no-signal-bg {
+  background-color: #05080f;
+  background-image: repeating-linear-gradient(135deg, rgba(125, 138, 163, 0.08) 0 6px, transparent 6px 14px);
+}
+
+/* "No media stored" placeholder on light surfaces: hatched cool grey, never a black block. */
+.media-placeholder {
+  background-color: var(--surface-raised);
+  background-image: repeating-linear-gradient(135deg, rgba(91, 102, 124, 0.08) 0 6px, transparent 6px 14px);
+}
+
+/* ------------------------------------------------------------------ */
+/* Surfaces                                                            */
+/* ------------------------------------------------------------------ */
+/* Panel: the one container. Light falls from above: a faint top highlight and a soft offset shadow. */
+.glass-panel, .panel {
+  /* Positioned so absolutely positioned children (sr-only labels in scrolled tables) stay clipped. */
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-panel);
+}
+.glass-panel-dark, .well {
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+/* Retired HUD effects, kept as no-ops so old markup cannot reintroduce them. */
+.border-glow-cyan { box-shadow: none; }
+.grid-bg { background-image: none; }
+
+/* Page heading: one definition for every screen. */
+.page-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  letter-spacing: -0.02em;
+  color: var(--color-slate-50);
+}
+/* Tracked caps: table heads, stat and section labels. A type role, not a costume. */
+.label-caps {
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-slate-500);
+}
+.figure {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+@layer components {
+  /* Buttons: 36px; 32px with .btn-sm (dense rows only). */
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 min-h-9 px-3.5 font-sans text-ui font-medium leading-none whitespace-nowrap border select-none;
+    border-radius: var(--radius-md);
+    transition: background-color 150ms, border-color 150ms, color 150ms;
+  }
+  .btn-sm { @apply min-h-8 px-2.5 text-xs; }
+  .btn:disabled, .btn[aria-disabled="true"] { @apply cursor-not-allowed; opacity: 0.45; }
+  .btn-primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 2px rgba(16,24,40,0.12); }
+  .btn-primary:not(:disabled):hover { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
+  .btn-primary:focus-visible { outline-color: var(--accent-fill); }
+  .btn-primary:not(:disabled):active { background: var(--accent-fill-active); }
+  .btn-secondary { @apply text-cyan-300 border-cyan-800; background: var(--accent-wash); }
+  .btn-secondary:not(:disabled):hover { @apply text-cyan-300 border-cyan-700; background: var(--accent-wash-strong); }
+  .btn-neutral { @apply text-slate-100 border-slate-700; background: var(--surface); box-shadow: 0 1px 2px rgba(16,24,40,0.05); }
+  .btn-neutral:not(:disabled):hover { @apply text-slate-50 border-slate-600; background: var(--surface-raised); }
+  .btn-ghost { @apply text-slate-300 border-transparent; }
+  .btn-ghost:not(:disabled):hover { @apply text-slate-50; background: var(--hover); }
+  /* Critical action: acknowledging an open CRITICAL alert. */
+  .btn-critical { color: #fff; border-color: var(--critical-fill-line); background: var(--critical-fill); box-shadow: 0 1px 2px rgba(16,24,40,0.12); }
+  .btn-critical:not(:disabled):hover { background: var(--critical-fill-hover); border-color: var(--critical-fill-hover); }
+
+  /* Square icon button. 36px hit area. */
+  .icon-btn {
+    @apply inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-400 border border-transparent;
+    border-radius: var(--radius-md);
+    transition: background-color 150ms, color 150ms;
+  }
+  .icon-btn:hover { @apply text-slate-50; background: var(--hover); }
+
+  /* Filter chips: 32px pills; pressed state from aria-pressed. */
+  .chip {
+    @apply inline-flex items-center justify-center gap-1.5 min-h-8 px-3 font-sans text-xs font-medium whitespace-nowrap border border-slate-700 text-slate-300;
+    border-radius: 9999px;
+    transition: background-color 150ms, border-color 150ms, color 150ms;
+  }
+  .chip:hover { @apply border-slate-600 text-slate-50; }
+  .chip[aria-pressed="true"] { @apply border-cyan-700 text-cyan-300; background: var(--surface-selected); }
+
+  /* Segmented control: one choice among 2–6 options (views, time ranges). */
+  .seg { @apply inline-flex items-center p-1 gap-0.5 border border-slate-800; border-radius: 11px; background: var(--surface-raised); }
+  .seg > button {
+    @apply inline-flex items-center justify-center gap-1.5 min-h-8 px-3 text-xs font-medium text-slate-400;
+    border-radius: 6px;
+    transition: background-color 150ms, color 150ms;
+  }
+  .seg > button:hover { @apply text-slate-50; }
+  .seg > button[aria-pressed="true"], .seg > button[aria-selected="true"] { @apply text-slate-50; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong), 0 1px 2px rgba(16,24,40,0.08); }
+
+  /* Badges: status and severity labels (colour supplied by lib/semantics). */
+  .badge {
+    @apply inline-flex items-center gap-1 px-1.5 py-0.5 font-sans text-meta font-semibold leading-4 whitespace-nowrap border;
+    border-radius: var(--radius-sm);
+    letter-spacing: 0.02em;
+  }
+  .badge-demo { @apply text-slate-300 border-slate-600 border-dashed; background: var(--surface-raised); }
+
+  /* Forms */
+  .field-label { @apply block font-sans text-xs font-medium text-slate-300 mb-1.5; }
+  .field-hint { @apply mt-1.5 text-xs text-slate-400; }
+  .field {
+    @apply w-full min-h-9 px-3 py-2 font-sans text-sm text-slate-100 border border-slate-700 outline-none;
+    background: var(--field);
+    border-radius: var(--radius-md);
+    transition: border-color 150ms, box-shadow 150ms;
+  }
+  .field::placeholder { color: var(--placeholder); }
+  .field:hover { border-color: var(--line-hover); }
+  .field:focus-visible { @apply border-cyan-500; box-shadow: 0 0 0 3px var(--focus-halo); outline: none; }
+  .field[aria-invalid="true"] { border-color: var(--color-sys-fault); }
+  .field:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Panel header and section titles */
+  .panel-header { @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 min-h-[52px] border-b border-slate-800; }
+  .panel-title { @apply text-title font-semibold text-slate-100; font-family: var(--font-display); letter-spacing: -0.01em; }
+  .panel-meta { @apply text-xs text-slate-400; }
+
+  /* Tables */
+  .data-table { @apply w-full border-collapse; }
+  .overflow-x-auto:has(> .data-table) { position: relative; }
+  .data-table thead th { background: var(--thead); }
+  .th { @apply px-3 h-10 text-left whitespace-nowrap border-b border-slate-800; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--color-slate-500); }
+  .td { @apply px-3 py-3 text-ui text-slate-200 align-middle; }
+  .th button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+  .data-table tbody tr { border-bottom: 1px solid var(--line); transition: background-color 120ms; }
+  .data-table tbody tr:last-child { border-bottom: 0; }
+  .data-table tbody tr:hover { background: var(--row-hover); }
+  .data-table tbody tr[aria-selected="true"] { background: var(--surface-selected); }
+  .num { @apply font-mono text-data whitespace-nowrap; font-variant-numeric: tabular-nums; }
+
+  /* Key/value lists */
+  .kv { @apply grid gap-x-4 gap-y-2 text-ui; grid-template-columns: minmax(7rem, max-content) 1fr; }
+  .kv > dt { @apply text-slate-400; }
+  .kv > dd { @apply text-slate-100 min-w-0; }
+
+  /* Text link button */
+  .link { @apply inline-flex items-center gap-1 min-h-8 text-ui font-medium text-cyan-300 underline-offset-4 hover:underline; }
+}
+
+/*
+ * Touch (below md): every interactive control gets a hit area of at least 44×44 px
+ * (WCAG 2.5.5 guidance). min-* is used so fixed sizes such as h-8 grow without breaking layout.
+ */
+@media (max-width: 767px) {
+  button:not([role="switch"]), a[href], select, input:not([type="checkbox"]):not([type="radio"]), textarea { min-height: 44px; }
+  .icon-btn, header button, header a[href], [data-touch-square], [data-overlay] button { min-width: 44px; }
+  .btn-sm { min-height: 44px; padding-inline: 0.875rem; }
+  .data-table .btn { min-height: 44px; }
+  /* Segmented filters wrap across the full width instead of clipping off-screen. */
+  .seg { display: flex; flex-wrap: wrap; width: 100%; }
+  .seg > button { flex: 1 1 auto; min-height: 44px; }
+  /* Switches keep their shape; an invisible extended region makes the touch target 44 px+. */
+  [role="switch"] { position: relative; }
+  [role="switch"]::before { content: ""; position: absolute; inset: -10px -4px; }
+}

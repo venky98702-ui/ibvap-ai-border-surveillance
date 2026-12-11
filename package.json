@@ -1,0 +1,41 @@
+{
+  "name": "figma-make-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "format": "oxfmt",
+    "db:test": "node --test \"db/tests/**/*.test.mjs\"",
+    "db:docs": "node db/scripts/generate-docs.mjs",
+    "contracts:test": "node --test \"contracts/tests/**/*.test.mjs\"",
+    "test:backend": "node --test \"db/tests/**/*.test.mjs\" \"contracts/tests/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.115.0",
+    "lucide-react": "^1.41.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.18.3",
+    "recharts": "^3.10.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.2.17",
+    "@seriousme/openapi-schema-validator": "2.12.0",
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "oxfmt": "^0.2.0",
+    "pglite-pg19": "npm:@electric-sql/pglite@0.6.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^8.0.5",
+    "yaml": "2.9.1"
+  }
+}

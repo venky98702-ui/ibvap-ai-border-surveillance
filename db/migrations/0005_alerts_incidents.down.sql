@@ -1,0 +1,21 @@
+-- Rollback 0005_alerts_incidents. Development/staging only.
+drop table if exists ibvap.incident_notes;
+drop table if exists ibvap.incident_alerts;
+drop function if exists ibvap.transition_incident(uuid, text, integer, text, text);
+drop table if exists ibvap.incident_status_history;
+drop table if exists ibvap.incident_status_transitions;
+drop table if exists ibvap.incidents;
+drop table if exists ibvap.alert_deliveries;
+drop function if exists ibvap.escalate_alert(uuid, text, integer, text);
+drop function if exists ibvap.transition_alert(uuid, text, integer, text);
+drop table if exists ibvap.alert_status_history;
+drop table if exists ibvap.alert_status_transitions;
+drop table if exists ibvap.alerts;
+drop table if exists ibvap.severities;
+drop function if exists ibvap.incident_notes_stamp_author();
+drop function if exists ibvap.incident_alerts_same_site();
+drop function if exists ibvap.incidents_record_history();
+drop function if exists ibvap.incidents_before_update();
+drop function if exists ibvap.incidents_before_insert();
+drop function if exists ibvap.alerts_record_history();
+drop function if exists ibvap.alerts_before_update();

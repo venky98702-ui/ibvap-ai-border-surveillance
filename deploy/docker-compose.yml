@@ -1,0 +1,167 @@
+version: "3.9"
+
+services:
+  # ---------------------------------------------------------------- Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: ibvap-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ibvap
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      IBVAP_OWNER_DB_PASSWORD: ${IBVAP_OWNER_DB_PASSWORD:?Set IBVAP_OWNER_DB_PASSWORD in .env}
+      IBVAP_API_DB_PASSWORD: ${IBVAP_API_DB_PASSWORD:?Set IBVAP_API_DB_PASSWORD in .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../db/seed/init_roles.sql:/docker-entrypoint-initdb.d/01_init_roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ibvap"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ---------------------------------------------------------------- Auth (Keycloak)
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1
+    container_name: ibvap-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_HEALTH_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    depends_on:
+      - postgres
+
+  # ---------------------------------------------------------------- Object Store
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    container_name: ibvap-seaweedfs
+    restart: unless-stopped
+    command: ["server", "-s3", "-dir=/data"]
+    ports:
+      - "8333:8333" # S3 endpoint
+      - "9333:9333" # Master
+    volumes:
+      - seaweeddata:/data
+
+  # ---------------------------------------------------------------- Streaming Gateway
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: ibvap-mediamtx
+    restart: unless-stopped
+    ports:
+      - "8554:8554" # RTSP
+      - "8888:8888" # HLS
+      - "8889:8889" # WHEP / WebRTC
+
+  # ---------------------------------------------------------------- FastAPI Backend
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.api
+    container_name: ibvap-api
+    restart: unless-stopped
+    environment:
+      IBVAP_ENV: production
+      DATABASE_URL: postgresql://ibvap_api:${IBVAP_API_DB_PASSWORD:?Set IBVAP_API_DB_PASSWORD in .env}@postgres:5432/ibvap
+      OIDC_ISSUER: http://keycloak:8080/realms/ibvap
+      OIDC_AUDIENCE: ibvap-api
+      OIDC_JWKS_URL: http://keycloak:8080/realms/ibvap/protocol/openid-connect/certs
+      STORAGE_BACKEND: s3
+      STORAGE_S3_ENDPOINT: http://seaweedfs:8333
+      STORAGE_S3_BUCKET: ibvap-evidence
+      STORAGE_SIGNING_KEY: ${STORAGE_SIGNING_KEY:?Set STORAGE_SIGNING_KEY in .env}
+      EDGE_GATEWAY_TOKEN: ${EDGE_GATEWAY_TOKEN:?Set EDGE_GATEWAY_TOKEN in .env}
+      MEDIAMTX_WHEP_BASE: http://mediamtx:8889
+      LOG_LEVEL: INFO
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
+    ports:
+      - "8000:8000"
+
+  # ---------------------------------------------------------------- Background Worker
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.worker
+    container_name: ibvap-worker
+    restart: unless-stopped
+    environment:
+      IBVAP_ENV: production
+      DATABASE_URL: postgresql://ibvap_api:${IBVAP_API_DB_PASSWORD:?Set IBVAP_API_DB_PASSWORD in .env}@postgres:5432/ibvap
+      OUTBOX_INTERVAL_SECONDS: "5"
+      HEARTBEAT_INTERVAL_SECONDS: "15"
+      RETENTION_INTERVAL_HOURS: "24"
+      LOG_LEVEL: INFO
+    depends_on:
+      api:
+        condition: service_started
+
+  # ---------------------------------------------------------------- Edge Service
+  edge:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.edge
+    container_name: ibvap-edge
+    restart: unless-stopped
+    environment:
+      IBVAP_EDGE_API: http://api:8000
+      IBVAP_EDGE_NODE_ID: 00000000-0000-4000-8000-0000000ed9e1
+      IBVAP_EDGE_DATA: /var/lib/ibvap-edge
+      IBVAP_DETECTOR: none
+      IBVAP_EVIDENCE_CLIPS: "1"
+      LOG_LEVEL: INFO
+    volumes:
+      - edgedata:/var/lib/ibvap-edge
+    depends_on:
+      api:
+        condition: service_started
+
+  # ---------------------------------------------------------------- Frontend Console
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.frontend
+    container_name: ibvap-frontend
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- Gateway / Reverse Proxy
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: ibvap-gateway
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "8443:80"
+      - "8444:8444"
+    environment:
+      EDGE_GATEWAY_TOKEN: ${EDGE_GATEWAY_TOKEN:?Set EDGE_GATEWAY_TOKEN in .env}
+      NGINX_ENVSUBST_TEMPLATE_DIR: /etc/nginx/templates
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+      NGINX_ENVSUBST_FILTER: ^EDGE_GATEWAY_TOKEN$
+    volumes:
+      - ./nginx/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
+    depends_on:
+      - frontend
+      - api
+      - keycloak
+      - mediamtx
+
+volumes:
+  pgdata:
+  seaweeddata:
+  edgedata:
